@@ -144,38 +144,79 @@ def extract_skills(text: str) -> List[str]:
 
     return sorted(list(matched_canonical))
 
-def extract_experience(text: str, full_text: str = "") -> Dict[str, Any]:
-    search_pool = [text, full_text] if full_text and full_text != text else [text]
+def extract_experience(exp_section: str, full_text: str = "") -> Dict[str, Any]:
+    # 1. Explicit "X+ years of experience" mentions (ignore degree duration like "4 years bachelor")
+    search_pool = [exp_section, full_text] if full_text and full_text != exp_section else [exp_section]
     exp_pattern = r'(?i)(\d+(?:\.\d+)?)\s*(?:\+)?\s*(?:years?|yrs?)(?:\s+(?:of\s+)?(?:[a-zA-Z]+\s+){0,3}?experience)?'
+    academic_ctx = re.compile(r'(?i)\b(?:b\.?tech|b\.?e\.?|m\.?tech|bachelor|master|degree|diploma|program|course)\b')
     for scope in search_pool:
-        match = re.search(exp_pattern, scope)
-        if match:
-            years_num = match.group(1)
-            return {
-                "summary": f"{years_num}+ years" if "+" in match.group(0) else f"{years_num} years",
-                "years": float(years_num)
-            }
+        if not scope:
+            continue
+        for line in scope.splitlines():
+            if academic_ctx.search(line):
+                continue
+            match = re.search(exp_pattern, line)
+            if match:
+                # Require explicit "experience" keyword outside dedicated Experience section to avoid false positives
+                in_exp_section = (scope == exp_section and bool(exp_section.strip()))
+                has_exp_word = bool(re.search(r'(?i)\bexperience\b', line))
+                if not (in_exp_section or has_exp_word):
+                    continue
+                years_num = match.group(1)
+                return {
+                    "summary": f"{years_num}+ years" if "+" in match.group(0) else f"{years_num} years",
+                    "years": float(years_num)
+                }
 
-    from datetime import datetime
-    current_year = datetime.now().year
-    date_ranges = re.findall(
-        r'\b(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s+)?(20\d{2}|19\d{2})\s*(?:-|–|—|to)\s*(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s+)?(20\d{2}|present|current)\b',
-        text,
-        re.IGNORECASE
-    )
-    if date_ranges:
-        total_years = 0.0
-        for start_y, end_y in date_ranges:
-            sy = int(start_y)
-            ey = current_year if end_y.lower() in ("present", "current") else int(end_y)
-            total_years += max(ey - sy, 0.5)
-        rounded_yrs = max(round(total_years, 1), 1.0)
-        return {
-            "summary": f"{int(round(rounded_yrs))} years (estimated)",
-            "years": rounded_yrs
+    # 2. Date-range estimation strictly inside the Experience/Internships section (never scan Education dates)
+    if exp_section and exp_section.strip():
+        from datetime import datetime
+        current_year = datetime.now().year
+        month_map = {
+            "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
+            "jul": 7, "aug": 8, "sep": 9, "sept": 9, "oct": 10, "nov": 11, "dec": 12,
         }
+        edu_line_pat = re.compile(
+            r'(?i)\b(?:b\.?tech|b\.?e\.?|m\.?tech|bachelor|master|university|college|institute|school|cgpa|gpa|diploma|hsc|ssc)\b'
+        )
+        clean_exp_lines = [ln for ln in exp_section.splitlines() if not edu_line_pat.search(ln)]
+        clean_exp_text = "\n".join(clean_exp_lines)
 
-    return {"summary": "Entry Level / Fresher", "years": 1.0}
+        date_ranges = re.findall(
+            r'\b(?:(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s+)?(20\d{2}|19\d{2})\s*(?:-|–|—|to)\s*(?:(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s+)?(20\d{2}|present|current)\b',
+            clean_exp_text,
+            re.IGNORECASE
+        )
+        if date_ranges:
+            total_months = 0
+            for start_m, start_y, end_m, end_y in date_ranges:
+                sy = int(start_y)
+                is_current = end_y.lower() in ("present", "current")
+                ey = current_year if is_current else int(end_y)
+                # Skip future graduation/program ranges (e.g., 2024 - 2028)
+                if ey > current_year or sy > current_year or ey < sy:
+                    continue
+                sm = month_map.get((start_m or "").lower()[:4].rstrip("t") if (start_m or "").lower().startswith("sept") else (start_m or "").lower()[:3], 1)
+                if is_current:
+                    em = datetime.now().month
+                else:
+                    em = month_map.get((end_m or "").lower()[:4].rstrip("t") if (end_m or "").lower().startswith("sept") else (end_m or "").lower()[:3], 12 if not end_m else 1)
+                months = max((ey - sy) * 12 + (em - sm), 1)
+                total_months += months
+
+            if total_months > 0:
+                if total_months < 12:
+                    return {
+                        "summary": f"{total_months} months (Internship)" if total_months > 1 else "1 month (Internship)",
+                        "years": round(total_months / 12.0, 2)
+                    }
+                rounded_yrs = max(round(total_months / 12.0, 1), 1.0)
+                return {
+                    "summary": f"{int(round(rounded_yrs))} years (estimated)",
+                    "years": rounded_yrs
+                }
+
+    return {"summary": "Entry Level / Fresher", "years": 0.0}
 
 def extract_education(text: str, edu_section: str = "") -> str:
     search_scope = edu_section if edu_section else text
@@ -347,7 +388,7 @@ def parse_candidate_profile(raw_text: str, filename: str = "Resume.pdf") -> Dict
     phone = extract_phone(raw_text)
     name = extract_name(sections["header"] or raw_text, email)
     skills = extract_skills(raw_text)
-    exp_info = extract_experience(sections["experience"] or raw_text, raw_text)
+    exp_info = extract_experience(sections["experience"], raw_text)
     education = extract_education(raw_text, sections["education"])
     certifications = extract_certifications(raw_text, sections["certifications"])
     projects = extract_projects(raw_text, sections["projects"])
@@ -370,7 +411,7 @@ def parse_candidate_profile(raw_text: str, filename: str = "Resume.pdf") -> Dict
         "phone": bool(phone),
         "education": bool(education),
         "skills": len(skills) >= 2,
-        "experience": bool(exp_info.get("years", 0) > 0)
+        "experience": bool(exp_info.get("summary"))
     }
     extracted_count = sum(1 for v in fields_checked.values() if v)
     extraction_accuracy = round((extracted_count / len(fields_checked)) * 100, 1)

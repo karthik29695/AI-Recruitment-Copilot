@@ -47,6 +47,9 @@ export default function RecruiterDashboard() {
   const { user } = useAuth();
   const resumeInputRef = useRef(null);
   const jdFileInputRef = useRef(null);
+  const activeJobIdRef = useRef(null);
+  const candidatesReqSeqRef = useRef(0);
+  const analysisReqSeqRef = useRef(0);
 
   // Tab State: 'dashboard' | 'jobs_posted' | 'applicants_matching'
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -96,6 +99,9 @@ export default function RecruiterDashboard() {
 
   // When selectedJobId changes, clear stale candidate selection immediately and load new job's candidates
   useEffect(() => {
+    activeJobIdRef.current = selectedJobId;
+    candidatesReqSeqRef.current += 1;
+    analysisReqSeqRef.current += 1;
     setCandidates([]);
     setSelectedCandidateId(null);
     setCandidateAnalysis(null);
@@ -104,14 +110,18 @@ export default function RecruiterDashboard() {
     }
   }, [selectedJobId]);
 
-  // When selectedCandidateId changes, only load detailed analysis if candidate belongs to active job
+  // When selectedCandidateId changes (or job changes with valid selection), load detailed analysis once
   useEffect(() => {
-    if (selectedJobId && selectedCandidateId && candidates.some(c => c.candidate_id === selectedCandidateId)) {
+    if (
+      selectedJobId &&
+      selectedJobId === activeJobIdRef.current &&
+      selectedCandidateId
+    ) {
       loadAnalysis(selectedJobId, selectedCandidateId);
     } else {
       setCandidateAnalysis(null);
     }
-  }, [selectedJobId, selectedCandidateId, candidates]);
+  }, [selectedJobId, selectedCandidateId]);
 
   async function loadJobs() {
     setLoadingJobs(true);
@@ -119,11 +129,15 @@ export default function RecruiterDashboard() {
       const data = await getJobsApi();
       setJobs(data);
       if (!data || data.length === 0) {
+        activeJobIdRef.current = null;
+        candidatesReqSeqRef.current += 1;
+        analysisReqSeqRef.current += 1;
         setSelectedJobId(null);
         setCandidates([]);
         setSelectedCandidateId(null);
         setCandidateAnalysis(null);
       } else if (!selectedJobId || !data.some(j => j.job_id === selectedJobId)) {
+        activeJobIdRef.current = data[0].job_id;
         setSelectedJobId(data[0].job_id);
       }
     } catch (err) {
@@ -134,9 +148,13 @@ export default function RecruiterDashboard() {
   }
 
   async function loadCandidatesForJob(jobId) {
+    const reqSeq = ++candidatesReqSeqRef.current;
     setLoadingCandidates(true);
     try {
       const data = await getJobCandidatesApi(jobId);
+      if (reqSeq !== candidatesReqSeqRef.current || activeJobIdRef.current !== jobId) {
+        return;
+      }
       setCandidates(data);
       if (data.length > 0) {
         setSelectedCandidateId(data[0].candidate_id);
@@ -145,21 +163,51 @@ export default function RecruiterDashboard() {
         setCandidateAnalysis(null);
       }
     } catch (err) {
-      console.error('Failed to load candidates:', err);
+      if (reqSeq === candidatesReqSeqRef.current) {
+        console.error('Failed to load candidates:', err);
+      }
     } finally {
-      setLoadingCandidates(false);
+      if (reqSeq === candidatesReqSeqRef.current) {
+        setLoadingCandidates(false);
+      }
     }
   }
 
   async function loadAnalysis(jobId, candId) {
+    const reqSeq = ++analysisReqSeqRef.current;
     setLoadingAnalysis(true);
     try {
       const data = await getCandidateAnalysisApi(jobId, candId);
+      if (reqSeq !== analysisReqSeqRef.current || activeJobIdRef.current !== jobId) {
+        return;
+      }
       setCandidateAnalysis(data);
+      if (data && data.status !== 'Not Applied') {
+        setCandidates(prev => {
+          const target = prev.find(c => c.candidate_id === candId);
+          if (
+            !target ||
+            (target.match_score === data.match_score &&
+              target.hiring_score === data.hiring_score &&
+              target.status === data.status)
+          ) {
+            return prev;
+          }
+          return prev.map(c =>
+            c.candidate_id === candId
+              ? { ...c, match_score: data.match_score, hiring_score: data.hiring_score, status: data.status }
+              : c
+          );
+        });
+      }
     } catch (err) {
-      console.error('Failed to load candidate analysis:', err);
+      if (reqSeq === analysisReqSeqRef.current) {
+        console.error('Failed to load candidate analysis:', err);
+      }
     } finally {
-      setLoadingAnalysis(false);
+      if (reqSeq === analysisReqSeqRef.current) {
+        setLoadingAnalysis(false);
+      }
     }
   }
 
@@ -203,12 +251,16 @@ export default function RecruiterDashboard() {
       const updatedJobs = await getJobsApi();
       setJobs(updatedJobs);
       if (selectedJobId === jobId || !updatedJobs.some(j => j.job_id === selectedJobId)) {
+        candidatesReqSeqRef.current += 1;
+        analysisReqSeqRef.current += 1;
         setCandidates([]);
         setSelectedCandidateId(null);
         setCandidateAnalysis(null);
         if (updatedJobs.length > 0) {
+          activeJobIdRef.current = updatedJobs[0].job_id;
           setSelectedJobId(updatedJobs[0].job_id);
         } else {
+          activeJobIdRef.current = null;
           setSelectedJobId(null);
         }
       }
@@ -265,6 +317,9 @@ export default function RecruiterDashboard() {
         const created = await uploadJDApi({ file: selectedJdFile });
         const refreshedJobs = await getJobsApi();
         setJobs(refreshedJobs);
+        candidatesReqSeqRef.current += 1;
+        analysisReqSeqRef.current += 1;
+        activeJobIdRef.current = created.job_id;
         setCandidates([]);
         setSelectedCandidateId(null);
         setCandidateAnalysis(null);
@@ -286,6 +341,9 @@ export default function RecruiterDashboard() {
         });
         const refreshedJobs = await getJobsApi();
         setJobs(refreshedJobs);
+        candidatesReqSeqRef.current += 1;
+        analysisReqSeqRef.current += 1;
+        activeJobIdRef.current = created.job_id;
         setCandidates([]);
         setSelectedCandidateId(null);
         setCandidateAnalysis(null);

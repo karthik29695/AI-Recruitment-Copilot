@@ -6,13 +6,23 @@ If neither API key is configured or both providers error out, returns None so th
 hybrid FAISS (all-MiniLM-L6-v2) + Skill Ontology engine computes the evaluation locally.
 """
 
+import copy
+import hashlib
 import json
 import logging
 import re
-from typing import Dict, Any, List, Optional
+import threading
+import time
+from typing import Dict, Any, List, Optional, Tuple
 from app.core.config import settings
+from app.core.rate_limiter import SlidingWindowRateLimiter
 
 logger = logging.getLogger(__name__)
+
+_llm_quota_limiter = SlidingWindowRateLimiter()
+_llm_cache_lock = threading.Lock()
+_llm_response_cache: Dict[str, Tuple[float, str, Dict[str, Any]]] = {}
+_LLM_CACHE_MAX_ENTRIES = 128
 
 MATCHING_SYSTEM_PROMPT = """You are an expert Technical Recruiter and AI Talent Evaluation Engine.
 Compare the parsed Candidate Profile objectively against the Job Description.
@@ -187,23 +197,33 @@ def invoke_gemini_json(system_prompt: str, user_prompt: str) -> Optional[Dict[st
     if not _is_configured(settings.GEMINI_API_KEY):
         return None
     try:
+        import time
         from google import genai  # type: ignore
         from google.genai import types  # type: ignore
 
         client = genai.Client(
             api_key=settings.GEMINI_API_KEY,
-            http_options=types.HttpOptions(timeout=15000),
+            http_options=types.HttpOptions(timeout=25000),
         )
-        candidate_models = []
-        for m in [
-            settings.GEMINI_MODEL,
-            "gemini-3.5-flash-lite",
-        ]:
-            if m and m not in candidate_models:
-                candidate_models.append(m)
+        base_models = []
+        for m in [settings.GEMINI_MODEL, "gemini-3.5-flash-lite"]:
+            if m and m not in base_models:
+                base_models.append(m)
+
+        # Try primary -> lite, then one short backoff retry on lite for transient 503/504 spikes
+        candidate_attempts = [(m, 0.0) for m in base_models] + [("gemini-3.5-flash-lite", 0.8)]
+        retryable_tokens = (
+            "404", "NOT_FOUND", "NO LONGER AVAILABLE",
+            "503", "UNAVAILABLE",
+            "504", "DEADLINE_EXCEEDED", "TIMEOUT", "TIMED OUT",
+            "429", "RESOURCE_EXHAUSTED",
+            "400", "INVALID_ARGUMENT",
+        )
 
         last_exc = None
-        for model_name in candidate_models:
+        for model_name, backoff_sec in candidate_attempts:
+            if backoff_sec > 0:
+                time.sleep(backoff_sec)
             try:
                 response = client.models.generate_content(
                     model=model_name,
@@ -216,15 +236,13 @@ def invoke_gemini_json(system_prompt: str, user_prompt: str) -> Optional[Dict[st
                 content = getattr(response, "text", None) or ""
                 parsed = json.loads(_strip_json_fences(content))
                 if isinstance(parsed, dict):
+                    print(f"[LLM] Google AI Studio (Gemini) succeeded with model '{model_name}'", flush=True)
                     return parsed
             except Exception as exc:
                 last_exc = exc
                 err_str = str(exc)
-                if any(
-                    tok in err_str.upper()
-                    for tok in ("404", "NOT_FOUND", "NO LONGER AVAILABLE", "503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED")
-                ):
-                    logger.warning("Gemini model '%s' unavailable (%s); trying next model.", model_name, exc)
+                if any(tok in err_str.upper() for tok in retryable_tokens):
+                    logger.warning("Gemini model '%s' failed (%s); trying next attempt.", model_name, exc)
                     continue
                 raise
 
@@ -236,32 +254,107 @@ def invoke_gemini_json(system_prompt: str, user_prompt: str) -> Optional[Dict[st
         return None
 
 
+def _prompt_cache_key(system_prompt: str, user_prompt: str) -> str:
+    payload = f"{system_prompt}\n---\n{user_prompt}".encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def _get_cached_llm(cache_key: str) -> Optional[Tuple[Dict[str, Any], str]]:
+    ttl = getattr(settings, "LLM_CACHE_TTL_SECONDS", 300)
+    if ttl <= 0:
+        return None
+    now = time.monotonic()
+    with _llm_cache_lock:
+        entry = _llm_response_cache.get(cache_key)
+        if not entry:
+            return None
+        expires_at, provider_tag, parsed = entry
+        if now >= expires_at:
+            del _llm_response_cache[cache_key]
+            return None
+        return copy.deepcopy(parsed), provider_tag
+
+
+def _set_cached_llm(cache_key: str, provider_tag: str, parsed: Dict[str, Any]) -> None:
+    ttl = getattr(settings, "LLM_CACHE_TTL_SECONDS", 300)
+    if ttl <= 0:
+        return
+    now = time.monotonic()
+    with _llm_cache_lock:
+        if len(_llm_response_cache) >= _LLM_CACHE_MAX_ENTRIES:
+            expired = [k for k, (exp, _, _) in _llm_response_cache.items() if now >= exp]
+            for k in expired:
+                del _llm_response_cache[k]
+            if len(_llm_response_cache) >= _LLM_CACHE_MAX_ENTRIES:
+                oldest_key = next(iter(_llm_response_cache))
+                del _llm_response_cache[oldest_key]
+        _llm_response_cache[cache_key] = (now + ttl, provider_tag, copy.deepcopy(parsed))
+
+
+def _consume_llm_quota() -> bool:
+    if not getattr(settings, "RATE_LIMIT_ENABLED", True):
+        return True
+    per_min = getattr(settings, "LLM_MAX_CALLS_PER_MIN", 15)
+    per_hr = getattr(settings, "LLM_MAX_CALLS_PER_HOUR", 200)
+
+    ok_min, _, retry_min = _llm_quota_limiter.check("llm:global:min", per_min, 60)
+    if not ok_min:
+        print(
+            f"[LLM Rate Limit] Per-minute cap ({per_min}/min) reached; falling back locally for {retry_min}s.",
+            flush=True,
+        )
+        return False
+
+    ok_hr, _, retry_hr = _llm_quota_limiter.check("llm:global:hr", per_hr, 3600)
+    if not ok_hr:
+        print(
+            f"[LLM Rate Limit] Hourly cap ({per_hr}/hr) reached; falling back locally for {retry_hr}s.",
+            flush=True,
+        )
+        return False
+
+    return True
+
+
+def reset_llm_guards() -> None:
+    """Clear in-memory LLM response cache and quota counters (used by tests)."""
+    _llm_quota_limiter.reset()
+    with _llm_cache_lock:
+        _llm_response_cache.clear()
+
+
 def invoke_llm_json(system_prompt: str, user_prompt: str) -> Optional[tuple[Dict[str, Any], str]]:
     """
-    Shared JSON LLM helper:
-      1. Azure OpenAI (primary)
-      2. Google AI Studio Gemini (fallback)
-    Returns (parsed_dict, provider_tag) or None if offline/unconfigured.
+    Shared JSON LLM helper with prompt deduplication cache and sliding-window token protection:
+      1. Return TTL-cached response if identical prompt was recently evaluated (0 tokens spent)
+      2. Enforce LLM_MAX_CALLS_PER_MIN and LLM_MAX_CALLS_PER_HOUR before hitting paid APIs
+      3. Azure OpenAI (primary) -> Google AI Studio Gemini (fallback)
+    Returns (parsed_dict, provider_tag) or None if offline/unconfigured/rate-limited.
     """
+    azure_ready = _is_configured(settings.AZURE_OPENAI_API_KEY) and _is_configured(settings.AZURE_OPENAI_ENDPOINT)
+    gemini_ready = _is_configured(settings.GEMINI_API_KEY)
+    if not (azure_ready or gemini_ready):
+        return None
+
+    cache_key = _prompt_cache_key(system_prompt, user_prompt)
+    cached = _get_cached_llm(cache_key)
+    if cached is not None:
+        return cached
+
+    if not _consume_llm_quota():
+        return None
+
     azure_json = invoke_azure_json(system_prompt, user_prompt)
     if azure_json is not None:
+        _set_cached_llm(cache_key, "azure_openai", azure_json)
         return azure_json, "azure_openai"
 
     gemini_json = invoke_gemini_json(system_prompt, user_prompt)
     if gemini_json is not None:
+        _set_cached_llm(cache_key, "google_gemini", gemini_json)
         return gemini_json, "google_gemini"
 
     return None
-
-
-def _call_azure_openai(user_prompt: str) -> Optional[Dict[str, Any]]:
-    parsed = invoke_azure_json(MATCHING_SYSTEM_PROMPT, user_prompt)
-    return _normalize_llm_payload(parsed, "azure_openai+faiss") if parsed is not None else None
-
-
-def _call_google_gemini(user_prompt: str) -> Optional[Dict[str, Any]]:
-    parsed = invoke_gemini_json(MATCHING_SYSTEM_PROMPT, user_prompt)
-    return _normalize_llm_payload(parsed, "google_gemini+faiss") if parsed is not None else None
 
 
 def evaluate_with_llm(
@@ -270,10 +363,10 @@ def evaluate_with_llm(
     vector_similarity: float,
 ) -> Optional[Dict[str, Any]]:
     """
-    Evaluate Candidate Profile vs. Job Description using LLM chain:
+    Evaluate Candidate Profile vs. Job Description using guarded LLM chain:
       1. Azure OpenAI (Primary)
       2. Google AI Studio Gemini API (Fallback)
-      3. Returns None if neither is configured or available (caller falls back to local FAISS+Ontology).
+      3. Returns None if neither is configured, rate-limited, or unavailable (caller falls back to FAISS+Ontology).
     """
     if not (
         (_is_configured(settings.AZURE_OPENAI_API_KEY) and _is_configured(settings.AZURE_OPENAI_ENDPOINT))
@@ -304,14 +397,10 @@ def evaluate_with_llm(
         vector_similarity=round(vector_similarity, 1),
     )
 
-    # Tier 1: Azure OpenAI
-    azure_res = _call_azure_openai(user_prompt)
-    if azure_res is not None:
-        return azure_res
+    llm_out = invoke_llm_json(MATCHING_SYSTEM_PROMPT, user_prompt)
+    if llm_out is None:
+        return None
 
-    # Tier 2: Google AI Studio (Gemini)
-    gemini_res = _call_google_gemini(user_prompt)
-    if gemini_res is not None:
-        return gemini_res
-
-    return None
+    parsed, provider = llm_out
+    engine_label = f"{provider}+faiss"
+    return _normalize_llm_payload(parsed, engine_label)

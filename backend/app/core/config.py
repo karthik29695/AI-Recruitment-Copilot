@@ -29,6 +29,14 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-3.8-flash"
 
+    # Rate Limiting & LLM Token Protection
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_GENERAL_PER_MIN: int = 120
+    RATE_LIMIT_AI_PER_MIN: int = 15
+    LLM_MAX_CALLS_PER_MIN: int = 15
+    LLM_MAX_CALLS_PER_HOUR: int = 200
+    LLM_CACHE_TTL_SECONDS: int = 300
+
     CORS_ORIGINS: List[str] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",

@@ -247,6 +247,8 @@ def get_job_candidates(
 
     raw_items = []
     job_dict = _job_to_info_dict(job)
+    llm_engines = {"azure_openai+faiss", "google_gemini+faiss"}
+    dirty = False
     for match, cand in matches:
         eval_res = evaluate_candidate_match(
             candidate_skills_raw=cand.skills,
@@ -261,8 +263,38 @@ def get_job_candidates(
             use_llm=False,
         )
         cand_skills = parse_skills(cand.skills)
-        eff_hiring = match.hiring_score or eval_res["hiring_score"]
-        eff_match = match.match_score or eval_res["match_score"]
+        has_llm_cache = (match.scoring_engine or "") in llm_engines
+        if has_llm_cache:
+            eff_hiring = match.hiring_score if match.hiring_score is not None else eval_res["hiring_score"]
+            eff_match = match.match_score if match.match_score is not None else eval_res["match_score"]
+            eff_skill = match.skill_match_score if match.skill_match_score is not None else eval_res["skill_match_score"]
+            eff_exp = match.experience_match_score if match.experience_match_score is not None else eval_res["experience_match_score"]
+            eff_sem = match.semantic_similarity if match.semantic_similarity is not None else eval_res["semantic_similarity"]
+            eff_engine = match.scoring_engine
+        else:
+            # Keep stored scores strictly synchronized with current local FAISS+Ontology evaluation
+            eff_hiring = eval_res["hiring_score"]
+            eff_match = eval_res["match_score"]
+            eff_skill = eval_res["skill_match_score"]
+            eff_exp = eval_res["experience_match_score"]
+            eff_sem = eval_res["semantic_similarity"]
+            eff_engine = eval_res["scoring_engine"]
+            if (
+                match.match_score != eff_match
+                or match.hiring_score != eff_hiring
+                or match.skill_match_score != eff_skill
+                or match.experience_match_score != eff_exp
+                or match.semantic_similarity != eff_sem
+                or match.scoring_engine != eff_engine
+            ):
+                match.match_score = eff_match
+                match.hiring_score = eff_hiring
+                match.skill_match_score = eff_skill
+                match.experience_match_score = eff_exp
+                match.semantic_similarity = eff_sem
+                match.scoring_engine = eff_engine
+                dirty = True
+
         raw_items.append({
             "candidate_id": cand.candidate_id,
             "name": cand.name,
@@ -273,14 +305,17 @@ def get_job_candidates(
             "key_skills": cand_skills[:5],
             "match_score": eff_match,
             "hiring_score": eff_hiring,
-            "skill_match_score": match.skill_match_score if match.skill_match_score is not None else eval_res["skill_match_score"],
-            "experience_match_score": match.experience_match_score if match.experience_match_score is not None else eval_res["experience_match_score"],
-            "semantic_similarity": match.semantic_similarity if match.semantic_similarity is not None else eval_res["semantic_similarity"],
-            "scoring_engine": match.scoring_engine or eval_res["scoring_engine"],
+            "skill_match_score": eff_skill,
+            "experience_match_score": eff_exp,
+            "semantic_similarity": eff_sem,
+            "scoring_engine": eff_engine,
             "status": match.status,
             "recommendation": eval_res["recommendation"],
             "recommendation_badge": eval_res["recommendation_badge"],
         })
+
+    if dirty:
+        db.commit()
 
     ranked = rank_candidates_for_job(raw_items)
     return [CandidateMatchItem(**item) for item in ranked]

@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.core.config import settings
+from app.core.rate_limiter import RateLimitMiddleware
 from app.db.session import SessionLocal
 from app.db.init_db import init_db
 from app.api.routes.auth import router as auth_router
@@ -27,7 +28,8 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# CORS middleware for React Vite frontend communication
+# Rate limiting runs inside CORS so 429 responses still carry CORS headers
+app.add_middleware(RateLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
