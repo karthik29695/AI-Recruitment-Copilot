@@ -30,6 +30,7 @@ from app.services.matching_engine import (
     rank_candidates_for_job,
     persist_match_and_skill_gap,
     delete_job_cascade,
+    _score_to_recommendation,
 )
 from app.services.vector_store import (
     vector_store,
@@ -355,31 +356,66 @@ def get_candidate_analysis(
         CandidateMatch.job_id == job_id,
         CandidateMatch.candidate_id == candidate_id
     ).first()
+    gap = db.query(SkillGapReport).filter(
+        SkillGapReport.job_id == job_id,
+        SkillGapReport.candidate_id == candidate_id
+    ).first()
 
-    eval_res = evaluate_candidate_match(
-        candidate_skills_raw=cand.skills,
-        job_skills_raw=job.required_skills,
-        candidate_exp_raw=cand.experience,
-        job_exp_raw=job.experience_required,
-        candidate_profile=_candidate_to_profile_dict(cand),
-        job_info=_job_to_info_dict(job),
-        candidate_id=cand.candidate_id,
-        job_id=job.job_id,
-        use_vector=True,
-        use_llm=True,
-    )
-
-    # Only persist/update CandidateMatch & SkillGapReport when the candidate already has an application/match for this job
-    if match:
-        match, gap = persist_match_and_skill_gap(
-            db=db,
+    # Serve saved DB dossier & skill gap directly without burning LLM tokens on page reload.
+    # Gemini/Azure LLM runs only on candidate apply, explicit AI Re-Rank, or JD upload.
+    if match and gap:
+        matched_skills = _safe_json_loads(gap.matched_skills, [])
+        missing_skills = _safe_json_loads(gap.missing_skills, [])
+        recommended_courses = _safe_json_loads(gap.recommended_courses, [])
+        learning_plan_raw = _safe_json_loads(gap.learning_plan, [])
+        recommendation, recommendation_badge = _score_to_recommendation(
+            match.hiring_score or 0.0,
+            skill_match_score=match.skill_match_score,
+            semantic_similarity=match.semantic_similarity,
+        )
+        matched_lower = {str(s).lower() for s in matched_skills}
+        extra_skills = [s for s in parse_skills(cand.skills) if s.lower() not in matched_lower]
+        eval_res = {
+            "match_score": match.match_score,
+            "hiring_score": match.hiring_score,
+            "skill_match_score": match.skill_match_score,
+            "experience_match_score": match.experience_match_score,
+            "semantic_similarity": match.semantic_similarity,
+            "scoring_engine": match.scoring_engine,
+            "recommendation": recommendation,
+            "recommendation_badge": recommendation_badge,
+            "matched_skills": matched_skills,
+            "missing_skills": missing_skills,
+            "extra_skills": extra_skills,
+            "recommendation_notes": gap.recommendation_notes or match.evaluation_summary or "",
+            "recommended_courses": recommended_courses,
+            "learning_recommendations": learning_plan_raw,
+        }
+    else:
+        eval_res = evaluate_candidate_match(
+            candidate_skills_raw=cand.skills,
+            job_skills_raw=job.required_skills,
+            candidate_exp_raw=cand.experience,
+            job_exp_raw=job.experience_required,
+            candidate_profile=_candidate_to_profile_dict(cand),
+            job_info=_job_to_info_dict(job),
             candidate_id=cand.candidate_id,
             job_id=job.job_id,
-            eval_res=eval_res,
-            default_status=match.status,
+            use_vector=True,
+            use_llm=False,
         )
-        db.commit()
-        db.refresh(match)
+
+        # Only persist/update CandidateMatch & SkillGapReport when candidate already applied/matched
+        if match:
+            match, gap = persist_match_and_skill_gap(
+                db=db,
+                candidate_id=cand.candidate_id,
+                job_id=job.job_id,
+                eval_res=eval_res,
+                default_status=match.status,
+            )
+            db.commit()
+            db.refresh(match)
 
     # Fetch existing interview questions; only generate & persist if candidate has applied/matched
     saved_questions = db.query(InterviewQuestion).filter(
@@ -493,6 +529,7 @@ def evaluate_and_rank_job_candidates(
             job_id=job.job_id,
             use_vector=True,
             use_llm=True,
+            bypass_llm_cache=True,
         )
         engine_used = eval_res.get("scoring_engine", engine_used)
         updated_match, gap = persist_match_and_skill_gap(
@@ -575,7 +612,7 @@ def get_candidate_skill_gap_report(
             candidate_id=cand.candidate_id,
             job_id=job.job_id,
             use_vector=True,
-            use_llm=True,
+            use_llm=False,
         )
         learning_items = [
             LearningRecommendationItem(**lr)
@@ -612,7 +649,7 @@ def get_candidate_skill_gap_report(
             candidate_id=cand.candidate_id,
             job_id=job.job_id,
             use_vector=True,
-            use_llm=True,
+            use_llm=False,
         )
         match, gap = persist_match_and_skill_gap(
             db=db,
@@ -679,7 +716,8 @@ def regenerate_candidate_questions(
         candidate_skills_raw=cand.skills,
         job_skills_raw=job.required_skills,
         candidate_exp_raw=cand.experience,
-        job_exp_raw=job.experience_required
+        job_exp_raw=job.experience_required,
+        use_llm=False,
     )
 
     # Delete previous questions for this candidate
@@ -827,7 +865,7 @@ async def upload_resume(
             candidate_id=cand.candidate_id,
             job_id=job.job_id,
             use_vector=True,
-            use_llm=True,
+            use_llm=False,
         )
         persist_match_and_skill_gap(
             db=db,

@@ -323,7 +323,11 @@ def reset_llm_guards() -> None:
         _llm_response_cache.clear()
 
 
-def invoke_llm_json(system_prompt: str, user_prompt: str) -> Optional[tuple[Dict[str, Any], str]]:
+def invoke_llm_json(
+    system_prompt: str,
+    user_prompt: str,
+    bypass_cache: bool = False,
+) -> Optional[tuple[Dict[str, Any], str]]:
     """
     Shared JSON LLM helper with prompt deduplication cache and sliding-window token protection:
       1. Return TTL-cached response if identical prompt was recently evaluated (0 tokens spent)
@@ -337,9 +341,10 @@ def invoke_llm_json(system_prompt: str, user_prompt: str) -> Optional[tuple[Dict
         return None
 
     cache_key = _prompt_cache_key(system_prompt, user_prompt)
-    cached = _get_cached_llm(cache_key)
-    if cached is not None:
-        return cached
+    if not bypass_cache:
+        cached = _get_cached_llm(cache_key)
+        if cached is not None:
+            return cached
 
     if not _consume_llm_quota():
         return None
@@ -361,6 +366,7 @@ def evaluate_with_llm(
     candidate_profile: Dict[str, Any],
     job_info: Dict[str, Any],
     vector_similarity: float,
+    bypass_cache: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """
     Evaluate Candidate Profile vs. Job Description using guarded LLM chain:
@@ -397,7 +403,7 @@ def evaluate_with_llm(
         vector_similarity=round(vector_similarity, 1),
     )
 
-    llm_out = invoke_llm_json(MATCHING_SYSTEM_PROMPT, user_prompt)
+    llm_out = invoke_llm_json(MATCHING_SYSTEM_PROMPT, user_prompt, bypass_cache=bypass_cache)
     if llm_out is None:
         return None
 

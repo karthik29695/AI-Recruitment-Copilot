@@ -97,6 +97,7 @@ def evaluate_candidate_match(
     job_id: Optional[int] = None,
     use_vector: bool = True,
     use_llm: bool = True,
+    bypass_llm_cache: bool = False,
 ) -> Dict[str, Any]:
     """
     Computes candidate-job compatibility using:
@@ -248,7 +249,7 @@ def evaluate_candidate_match(
             "required_skills": ", ".join(job_canonical_map.values()) or job_skills_raw,
             "job_description": job_data.get("job_description", ""),
         }
-        llm_res = evaluate_with_llm(llm_profile, llm_job, semantic_similarity)
+        llm_res = evaluate_with_llm(llm_profile, llm_job, semantic_similarity, bypass_cache=bypass_llm_cache)
         if llm_res is not None:
             scoring_engine = llm_res["scoring_engine"]
             # Blend LLM judgment with deterministic ontology/FAISS signals for stability
