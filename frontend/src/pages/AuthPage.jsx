@@ -17,9 +17,9 @@ import {
 
 const ROLES = [
   {
-    id: 'hr',
-    title: 'HR Manager',
-    subtitle: 'Workforce oversight & hiring decisions',
+    id: 'admin',
+    title: 'Admin',
+    subtitle: 'Job posting, candidate ranking & approvals',
     icon: ShieldCheck,
     badgeColor: 'bg-purple-100 text-purple-800 border-purple-200',
     activeTabBg: 'bg-purple-600 text-white',
@@ -184,7 +184,7 @@ export default function AuthPage() {
                   {activeRoleConfig.title} {mode === 'login' ? 'Sign In' : 'Sign Up'}
                 </h2>
                 <p className="text-xs text-slate-400">
-                  {selectedRole === 'hr' && 'Executive HR controls & organizational analytics'}
+                  {selectedRole === 'admin' && 'Admin job controls, candidate rankings & hiring decisions'}
                   {selectedRole === 'recruiter' && 'Resume parsing, candidate scoring & job matching'}
                   {selectedRole === 'candidate' && 'Applicant profile, skill verification & mock test'}
                 </p>

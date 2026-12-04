@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from typing import Optional, List
@@ -8,10 +8,13 @@ from app.models.user import User
 from app.models.job import Job
 from app.models.candidate import Candidate
 from app.models.candidate_match import CandidateMatch
-from app.schemas.recruitment import JobOut, HRCandidateItem, HRStatusUpdate
+from app.schemas.recruitment import JobCreate, JobOut, JDUploadResponse, HRCandidateItem, HRStatusUpdate
 from app.api.deps import get_current_user
 from app.core.company import get_user_company, get_job_company, companies_match
 from app.services.matching_engine import rank_candidates_for_job, delete_job_cascade
+from app.services.resume_parser import extract_text_from_file
+from app.services.jd_analyzer import parse_job_description
+from app.services.vector_store import vector_store, build_job_embedding_text
 
 router = APIRouter(prefix="/hr", tags=["HR Operations"])
 
@@ -237,3 +240,130 @@ def delete_hr_requisition(
         "message": f"Requisition '{title}' has been permanently removed.",
         "job_id": job_id,
     }
+
+
+def _require_admin(current_user: User) -> None:
+    if (current_user.role or "").lower() not in ("hr", "admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Admin credentials required."
+        )
+
+
+def _create_and_index_admin_job(
+    db: Session,
+    current_user: User,
+    job_title: str,
+    department: Optional[str],
+    company: Optional[str],
+    required_skills: str,
+    experience_required: Optional[str],
+    job_description: Optional[str],
+) -> Job:
+    org_comp = get_user_company(current_user)
+    company_val = org_comp or (company or "").strip() or "Infosys"
+    new_job = Job(
+        job_title=job_title,
+        department=department,
+        company=company_val,
+        required_skills=required_skills,
+        experience_required=experience_required,
+        job_description=job_description,
+        created_by_user_id=current_user.id,
+        is_demo=False,
+    )
+    db.add(new_job)
+    db.commit()
+    db.refresh(new_job)
+
+    vector_store.upsert_job(
+        new_job.job_id,
+        build_job_embedding_text(
+            job_title=new_job.job_title,
+            department=new_job.department or "",
+            required_skills=new_job.required_skills or "",
+            experience_required=new_job.experience_required or "",
+            job_description=new_job.job_description or "",
+        ),
+    )
+    return new_job
+
+
+@router.post("/requisitions", response_model=JobOut, status_code=status.HTTP_201_CREATED)
+def create_hr_requisition(
+    job_in: JobCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Post a new Job Requisition from the Admin portal, scoped to the Admin's organization."""
+    _require_admin(current_user)
+    new_job = _create_and_index_admin_job(
+        db=db,
+        current_user=current_user,
+        job_title=job_in.job_title,
+        department=job_in.department,
+        company=job_in.company,
+        required_skills=job_in.required_skills,
+        experience_required=job_in.experience_required,
+        job_description=job_in.job_description,
+    )
+    return JobOut(
+        job_id=new_job.job_id,
+        job_title=new_job.job_title,
+        department=new_job.department,
+        company=get_job_company(new_job),
+        required_skills=new_job.required_skills,
+        experience_required=new_job.experience_required,
+        job_description=new_job.job_description,
+        created_at=new_job.created_at,
+        applicants_count=0,
+    )
+
+
+@router.post("/upload_jd", response_model=JDUploadResponse)
+async def upload_hr_jd(
+    file: Optional[UploadFile] = File(None),
+    raw_text: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Upload a JD (.pdf, .docx, .txt) or raw text from the Admin portal and publish the job."""
+    _require_admin(current_user)
+    jd_content = ""
+    filename = "uploaded_jd.txt"
+
+    if file:
+        filename = file.filename or "uploaded_jd.txt"
+        file_bytes = await file.read()
+        jd_content = extract_text_from_file(file_bytes, filename)
+    elif raw_text:
+        jd_content = raw_text
+    else:
+        raise HTTPException(status_code=400, detail="Please upload a JD document or provide raw text.")
+
+    if not jd_content.strip():
+        raise HTTPException(status_code=400, detail="Could not extract readable text from Job Description.")
+
+    parsed_jd = parse_job_description(jd_content)
+    new_job = _create_and_index_admin_job(
+        db=db,
+        current_user=current_user,
+        job_title=parsed_jd["job_title"],
+        department=parsed_jd["department"],
+        company=None,
+        required_skills=parsed_jd["required_skills_str"],
+        experience_required=parsed_jd["experience_required"],
+        job_description=parsed_jd["job_description"],
+    )
+
+    return JDUploadResponse(
+        status="success",
+        job_id=new_job.job_id,
+        job_title=new_job.job_title,
+        department=new_job.department,
+        experience_required=new_job.experience_required,
+        education_required=parsed_jd["education_required"],
+        required_skills=parsed_jd["required_skills"],
+        job_description=new_job.job_description,
+        applicants_evaluated=0,
+    )

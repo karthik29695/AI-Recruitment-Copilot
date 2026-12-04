@@ -30,3 +30,28 @@ export async function deleteHRRequisitionApi(jobId) {
     method: 'DELETE',
   });
 }
+
+export async function postHRRequisitionApi(jobData) {
+  return await apiRequest('/hr/requisitions', {
+    method: 'POST',
+    body: JSON.stringify(jobData),
+  });
+}
+
+export async function uploadHRJDApi(payload) {
+  const formData = new FormData();
+  if (payload instanceof File) {
+    formData.append('file', payload);
+  } else if (payload && typeof payload === 'object') {
+    if (payload.file) {
+      formData.append('file', payload.file);
+    }
+    if (payload.rawText) {
+      formData.append('raw_text', payload.rawText);
+    }
+  }
+  return await apiRequest('/hr/upload_jd', {
+    method: 'POST',
+    body: formData,
+  });
+}

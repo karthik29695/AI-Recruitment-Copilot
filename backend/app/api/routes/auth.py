@@ -62,8 +62,16 @@ def register(user_in: UserRegister, db: Session = Depends(get_db)):
     return TokenResponse(
         access_token=access_token,
         token_type="bearer",
-        user=UserOut.model_validate(new_user)
+        user=_serialize_user(new_user)
     )
+
+
+def _serialize_user(user: User) -> UserOut:
+    """Expose legacy 'hr' accounts as 'admin' in API payloads without mutating DB rows."""
+    user_out = UserOut.model_validate(user)
+    if (user_out.role or "").lower() == "hr":
+        user_out.role = "admin"
+    return user_out
 
 @router.post("/login", response_model=TokenResponse)
 def login(credentials: UserLogin, db: Session = Depends(get_db)):
@@ -81,10 +89,16 @@ def login(credentials: UserLogin, db: Session = Depends(get_db)):
             detail="Your account is currently deactivated."
         )
 
-    # If the login request specifies a portal role (e.g. Logging in via HR tab)
-    if credentials.role and credentials.role != user.role:
+    # If the login request specifies a portal role (treat 'hr' and 'admin' as equivalent Admin portal)
+    admin_roles = {"hr", "admin"}
+    roles_compatible = (
+        credentials.role == user.role
+        or (credentials.role in admin_roles and user.role in admin_roles)
+    )
+    if credentials.role and not roles_compatible:
         role_labels = {
-            "hr": "HR Manager",
+            "hr": "Admin",
+            "admin": "Admin",
             "recruiter": "Recruiter",
             "candidate": "Candidate"
         }
@@ -97,24 +111,24 @@ def login(credentials: UserLogin, db: Session = Depends(get_db)):
     return TokenResponse(
         access_token=access_token,
         token_type="bearer",
-        user=UserOut.model_validate(user)
+        user=_serialize_user(user)
     )
 
 @router.get("/me", response_model=UserOut)
 def read_current_user(current_user: User = Depends(get_current_user)):
     """Get the authenticated user's profile details."""
-    return UserOut.model_validate(current_user)
+    return _serialize_user(current_user)
 
 @router.get("/demo-accounts", response_model=List[DemoAccount])
 def get_demo_accounts():
     """Retrieve pre-configured sample credentials for testing each role."""
     return [
         DemoAccount(
-            role="hr",
-            label="HR Manager",
+            role="admin",
+            label="Admin",
             email="hr@infosys.com",
             password="Password123!",
-            description="Access corporate hiring pipelines, approval workflows & talent analytics."
+            description="Access admin job controls, candidate rankings, approval workflows & analytics."
         ),
         DemoAccount(
             role="recruiter",

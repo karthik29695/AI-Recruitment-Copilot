@@ -2,7 +2,7 @@ from pydantic import BaseModel, EmailStr, Field
 from typing import Optional, Literal
 from datetime import datetime
 
-UserRole = Literal["hr", "recruiter", "candidate"]
+UserRole = Literal["admin", "hr", "recruiter", "candidate"]
 
 class UserBase(BaseModel):
     email: EmailStr

@@ -6,7 +6,9 @@ import {
   getHRRequisitionsApi, 
   getHRCandidatesApi, 
   updateHRCandidateStatusApi,
-  deleteHRRequisitionApi
+  deleteHRRequisitionApi,
+  postHRRequisitionApi,
+  uploadHRJDApi
 } from '../../api/hr';
 import { 
   Users, 
@@ -25,7 +27,9 @@ import {
   ShieldCheck,
   Send,
   AlertCircle,
-  Trash2
+  Trash2,
+  PlusCircle,
+  FileUp
 } from 'lucide-react';
 
 export default function HRDashboard() {
@@ -51,8 +55,23 @@ export default function HRDashboard() {
   const [loadingCandidates, setLoadingCandidates] = useState(false);
   const [candSearch, setCandSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [reqJobFilter, setReqJobFilter] = useState('All');
   const [updatingMatchId, setUpdatingMatchId] = useState(null);
   const [notification, setNotification] = useState(null);
+
+  // Admin Post Job / Upload JD Modal State
+  const [showPostModal, setShowPostModal] = useState(false);
+  const [postMode, setPostMode] = useState('form'); // 'form' | 'jd'
+  const [postingJob, setPostingJob] = useState(false);
+  const [jobForm, setJobForm] = useState({
+    job_title: '',
+    department: 'Engineering',
+    required_skills: '',
+    experience_required: '3+ years',
+    job_description: ''
+  });
+  const [jdFile, setJdFile] = useState(null);
+  const [jdRawText, setJdRawText] = useState('');
 
   useEffect(() => {
     loadAllData();
@@ -144,6 +163,80 @@ export default function HRDashboard() {
     }
   }
 
+  async function handlePostJobSubmit(e) {
+    e.preventDefault();
+    if (!jobForm.job_title.trim() || !jobForm.required_skills.trim()) {
+      setNotification({
+        type: 'error',
+        message: 'Please provide both a job title and required skills.'
+      });
+      return;
+    }
+
+    setPostingJob(true);
+    setNotification(null);
+    try {
+      const created = await postHRRequisitionApi({
+        ...jobForm,
+        company: user?.company_or_institution || analytics?.organization || undefined
+      });
+      setShowPostModal(false);
+      setJobForm({
+        job_title: '',
+        department: 'Engineering',
+        required_skills: '',
+        experience_required: '3+ years',
+        job_description: ''
+      });
+      setNotification({
+        type: 'success',
+        message: `Job requisition '${created.job_title}' posted successfully!`
+      });
+      setActiveTab('requisitions');
+      await loadAllData();
+    } catch (err) {
+      setNotification({
+        type: 'error',
+        message: err.message || 'Failed to post job requisition.'
+      });
+    } finally {
+      setPostingJob(false);
+    }
+  }
+
+  async function handleUploadJDSubmit(e) {
+    e.preventDefault();
+    if (!jdFile && !jdRawText.trim()) {
+      setNotification({
+        type: 'error',
+        message: 'Please select a JD document (.pdf, .docx, .txt) or paste job description text.'
+      });
+      return;
+    }
+
+    setPostingJob(true);
+    setNotification(null);
+    try {
+      const created = await uploadHRJDApi({ file: jdFile, rawText: jdRawText });
+      setShowPostModal(false);
+      setJdFile(null);
+      setJdRawText('');
+      setNotification({
+        type: 'success',
+        message: `Parsed & posted requisition '${created.job_title}' with ${created.required_skills?.length || 0} extracted skills!`
+      });
+      setActiveTab('requisitions');
+      await loadAllData();
+    } catch (err) {
+      setNotification({
+        type: 'error',
+        message: err.message || 'Failed to parse and post JD.'
+      });
+    } finally {
+      setPostingJob(false);
+    }
+  }
+
   // Filtered Requisitions
   const reqDepts = ['All', ...new Set(requisitions.map(r => r.department).filter(Boolean))];
   const filteredReqs = requisitions.filter(r => {
@@ -155,15 +248,18 @@ export default function HRDashboard() {
     return matchesSearch && matchesDept;
   });
 
-  // Filtered Candidates
-  const filteredCandidates = candidates.filter(c => {
-    const matchesSearch = 
-      (c.name || '').toLowerCase().includes(candSearch.toLowerCase()) ||
-      (c.job_title || '').toLowerCase().includes(candSearch.toLowerCase()) ||
-      (c.email || '').toLowerCase().includes(candSearch.toLowerCase());
-    const matchesStatus = statusFilter === 'All' || c.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
+  // Filtered Candidates (sorted by Hiring Score / Match Score for Admin Ranking)
+  const filteredCandidates = candidates
+    .filter(c => {
+      const matchesSearch = 
+        (c.name || '').toLowerCase().includes(candSearch.toLowerCase()) ||
+        (c.job_title || '').toLowerCase().includes(candSearch.toLowerCase()) ||
+        (c.email || '').toLowerCase().includes(candSearch.toLowerCase());
+      const matchesStatus = statusFilter === 'All' || c.status === statusFilter;
+      const matchesJob = reqJobFilter === 'All' || String(c.job_id) === String(reqJobFilter);
+      return matchesSearch && matchesStatus && matchesJob;
+    })
+    .sort((a, b) => (b.hiring_score ?? 0) - (a.hiring_score ?? 0) || (b.match_score ?? 0) - (a.match_score ?? 0));
 
   const totalReqs = analytics?.total_requisitions ?? requisitions.length;
   const reqsSub = analytics?.requisitions_sub ?? 'Requisitions pipeline';
@@ -183,23 +279,33 @@ export default function HRDashboard() {
           <div>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-500/20 text-purple-200 border border-purple-400/30 text-xs font-semibold mb-3">
               <Building2 className="w-3.5 h-3.5" />
-              HR Executive Operations Portal
+              Admin Operations Portal
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
               Welcome back, {user?.full_name}
             </h1>
             <p className="text-slate-300 text-sm mt-1">
-              Organization: {analytics?.organization || user?.company_or_institution || 'Corporate Human Resources'} • Strategic Workforce Governance & Candidate Approval Center
+              Organization: {analytics?.organization || user?.company_or_institution || 'Corporate Admin'} • Job Controls, Candidate Ranking & Approval Center
             </p>
           </div>
 
-          <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 border border-white/10 text-center min-w-[160px]">
-            <span className="text-xs text-purple-200 font-medium">Platform Status</span>
-            <div className="text-xl font-bold text-emerald-400 flex items-center justify-center gap-1.5 mt-0.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-              Platform Active
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => { setPostMode('form'); setShowPostModal(true); }}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs sm:text-sm font-bold shadow-md transition-all cursor-pointer"
+            >
+              <PlusCircle className="w-4 h-4" />
+              <span>Post New Requisition</span>
+            </button>
+
+            <div className="bg-white/10 backdrop-blur-md rounded-xl p-3.5 border border-white/10 text-center min-w-[150px]">
+              <span className="text-xs text-purple-200 font-medium">Platform Status</span>
+              <div className="text-lg font-bold text-emerald-400 flex items-center justify-center gap-1.5 mt-0.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                Platform Active
+              </div>
+              <span className="text-[11px] text-slate-300">ATS Synchronized</span>
             </div>
-            <span className="text-[11px] text-slate-300">ATS Synchronized</span>
           </div>
         </div>
       </div>
@@ -216,7 +322,7 @@ export default function HRDashboard() {
             }`}
           >
             <ShieldCheck className="w-4 h-4" />
-            <span>Executive Dashboard</span>
+            <span>Admin Dashboard</span>
           </button>
 
           <button
@@ -245,7 +351,7 @@ export default function HRDashboard() {
             }`}
           >
             <Users className="w-4 h-4" />
-            <span>Candidate Approvals</span>
+            <span>Candidate Ranking & Approvals</span>
             <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
               activeTab === 'approvals' ? 'bg-purple-700 text-white' : 'bg-slate-100 text-slate-700'
             }`}>
@@ -255,7 +361,7 @@ export default function HRDashboard() {
         </div>
 
         <span className="hidden md:inline-flex text-xs text-slate-400 font-medium px-3">
-          HR Management & Governance
+          Admin Management & Controls
         </span>
       </div>
 
@@ -337,7 +443,7 @@ export default function HRDashboard() {
               Talent Acquisition & Strategic Workforce Overview
             </h2>
             <p className="text-sm text-slate-600 leading-relaxed">
-              As an <strong>HR Manager</strong>, you oversee recruitment operations across departments. The AI Recruitment Copilot automatically normalizes candidate skillsets, flags competency gaps, and prepares role-specific interview guidelines so your talent acquisition team makes objective, data-backed hiring decisions.
+              As an <strong>Admin</strong>, you oversee recruitment operations across departments. Post or remove requisitions, inspect AI-ranked candidates, flag competency gaps, and make final shortlisting, offer, or rejection decisions across your organization.
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3">
@@ -402,6 +508,13 @@ export default function HRDashboard() {
                   {dept}
                 </button>
               ))}
+              <button
+                onClick={() => { setPostMode('form'); setShowPostModal(true); }}
+                className="ml-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white whitespace-nowrap transition-colors shadow-xs"
+              >
+                <PlusCircle className="w-3.5 h-3.5" />
+                <span>Create Requisition</span>
+              </button>
             </div>
           </div>
 
@@ -521,21 +634,38 @@ export default function HRDashboard() {
               />
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-              <Filter className="w-3.5 h-3.5 text-slate-400 ml-1 mr-0.5" />
-              {['All', 'Screened', 'Shortlisted', 'Offer Extended', 'Rejected'].map((st) => (
-                <button
-                  key={st}
-                  onClick={() => setStatusFilter(st)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
-                    statusFilter === st
-                      ? 'bg-purple-600 text-white shadow-xs'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
+            <div className="flex flex-wrap items-center gap-2">
+              {requisitions.length > 0 && (
+                <select
+                  value={reqJobFilter}
+                  onChange={(e) => setReqJobFilter(e.target.value)}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
                 >
-                  {st}
-                </button>
-              ))}
+                  <option value="All">All Requisitions</option>
+                  {requisitions.map((r) => (
+                    <option key={r.job_id} value={String(r.job_id)}>
+                      {r.job_title}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+                <Filter className="w-3.5 h-3.5 text-slate-400 ml-1 mr-0.5" />
+                {['All', 'Applied', 'Screened', 'Shortlisted', 'Offer Extended', 'Rejected'].map((st) => (
+                  <button
+                    key={st}
+                    onClick={() => setStatusFilter(st)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                      statusFilter === st
+                        ? 'bg-purple-600 text-white shadow-xs'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -559,20 +689,31 @@ export default function HRDashboard() {
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[11px] font-semibold">
                     <tr>
+                      <th className="py-3.5 px-3 text-center">Rank</th>
                       <th className="py-3.5 px-4">Candidate</th>
                       <th className="py-3.5 px-4">Applied Role & Dept</th>
                       <th className="py-3.5 px-4 text-center">Compatibility</th>
                       <th className="py-3.5 px-4 text-center">Hiring Score</th>
                       <th className="py-3.5 px-4 text-center">Status</th>
-                      <th className="py-3.5 px-4 text-right">HR Action</th>
+                      <th className="py-3.5 px-4 text-right">Admin Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredCandidates.map((cand) => {
+                    {filteredCandidates.map((cand, idx) => {
                       const isUpdating = updatingMatchId === cand.match_id;
 
                       return (
                         <tr key={cand.match_id} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="py-3.5 px-3 text-center">
+                            <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-extrabold ${
+                              idx === 0
+                                ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                                : 'bg-slate-100 text-slate-700 border border-slate-200'
+                            }`}>
+                              #{idx + 1}
+                            </span>
+                          </td>
+
                           <td className="py-3.5 px-4">
                             <div className="font-bold text-slate-900 text-sm">{cand.name}</div>
                             <div className="text-slate-500 text-[11px]">{cand.email}</div>
@@ -652,6 +793,173 @@ export default function HRDashboard() {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL: ADMIN POST JOB REQUISITION / UPLOAD JD                             */}
+      {/* ========================================================================= */}
+      {showPostModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="font-bold text-slate-900 flex items-center gap-2 text-base">
+                <PlusCircle className="w-5 h-5 text-purple-600" />
+                <span>Post New Job Requisition</span>
+              </h3>
+              <button
+                onClick={() => setShowPostModal(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-6 pt-4 flex gap-2 border-b border-slate-100">
+              <button
+                type="button"
+                onClick={() => setPostMode('form')}
+                className={`px-3 py-2 text-xs font-bold border-b-2 transition-colors ${
+                  postMode === 'form'
+                    ? 'border-purple-600 text-purple-700'
+                    : 'border-transparent text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                Structured Job Form
+              </button>
+              <button
+                type="button"
+                onClick={() => setPostMode('jd')}
+                className={`px-3 py-2 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 ${
+                  postMode === 'jd'
+                    ? 'border-purple-600 text-purple-700'
+                    : 'border-transparent text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                <FileUp className="w-3.5 h-3.5" />
+                <span>Upload JD (PDF / DOCX / Text)</span>
+              </button>
+            </div>
+
+            {postMode === 'form' ? (
+              <form onSubmit={handlePostJobSubmit} className="p-6 space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Job Title *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Senior ML Platform Engineer"
+                    value={jobForm.job_title}
+                    onChange={(e) => setJobForm({ ...jobForm, job_title: e.target.value })}
+                    className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Department</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. AI & Data"
+                      value={jobForm.department}
+                      onChange={(e) => setJobForm({ ...jobForm, department: e.target.value })}
+                      className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Experience Required</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 3+ years"
+                      value={jobForm.experience_required}
+                      onChange={(e) => setJobForm({ ...jobForm, experience_required: e.target.value })}
+                      className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Required Skills * (comma separated)</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Python, FastAPI, SQL, Machine Learning"
+                    value={jobForm.required_skills}
+                    onChange={(e) => setJobForm({ ...jobForm, required_skills: e.target.value })}
+                    className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Job Description</label>
+                  <textarea
+                    rows={3}
+                    placeholder="Describe responsibilities, qualifications, and team context..."
+                    value={jobForm.job_description}
+                    onChange={(e) => setJobForm({ ...jobForm, job_description: e.target.value })}
+                    className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowPostModal(false)}
+                    className="px-4 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={postingJob}
+                    className="px-5 py-2 text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 rounded-xl shadow-sm transition-colors disabled:opacity-50"
+                  >
+                    {postingJob ? 'Posting...' : 'Publish Job'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleUploadJDSubmit} className="p-6 space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">Upload JD Document (.pdf, .docx, .txt)</label>
+                  <input
+                    type="file"
+                    accept=".pdf,.docx,.txt"
+                    onChange={(e) => setJdFile(e.target.files?.[0] || null)}
+                    className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-purple-50 file:text-purple-700 hover:file:bg-purple-100 border border-slate-200 rounded-xl p-1.5"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Or Paste Raw Job Description</label>
+                  <textarea
+                    rows={4}
+                    placeholder="Paste job description text here if not uploading a file..."
+                    value={jdRawText}
+                    onChange={(e) => setJdRawText(e.target.value)}
+                    className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowPostModal(false)}
+                    className="px-4 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={postingJob}
+                    className="px-5 py-2 text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 rounded-xl shadow-sm transition-colors disabled:opacity-50"
+                  >
+                    {postingJob ? 'Parsing & Publishing...' : 'Upload & Publish'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
         </div>
       )}
 
