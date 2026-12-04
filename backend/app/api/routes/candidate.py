@@ -17,11 +17,20 @@ from app.schemas.recruitment import (
     CandidateJobItem, 
     CandidateApplicationOut, 
     ApplicationResponse,
-    QuestionItem
+    QuestionItem,
+    LearningRecommendationItem
 )
 from app.services.resume_parser import extract_text_from_file
 from app.services.candidate_profiler import parse_candidate_profile
-from app.services.matching_engine import evaluate_candidate_match, parse_skills
+from app.services.matching_engine import (
+    evaluate_candidate_match,
+    parse_skills,
+    persist_match_and_skill_gap,
+)
+from app.services.vector_store import (
+    vector_store,
+    build_candidate_embedding_text,
+)
 from app.services.question_engine import generate_interview_questions_for_role
 from app.api.deps import get_current_user
 from app.core.company import get_job_company
@@ -137,17 +146,29 @@ async def upload_candidate_resume(
         cand.user_id = current_user.id
         if profile["name"] and profile["name"] != "N/A":
             cand.name = profile["name"]
-        cand.phone = profile["phone"] if profile["phone"] != "N/A" else cand.phone
-        cand.education = profile["education"] or cand.education
-        cand.experience = profile["experience"] or cand.experience
+        cand.phone = profile["phone"] if profile["phone"] != "N/A" else (current_user.phone or "")
+        cand.education = profile["education"] or current_user.company_or_institution or ""
+        cand.experience = profile["experience"] or ""
         cand.skills = ", ".join(profile["skills"])
-        cand.projects = proj_str or cand.projects
-        cand.certifications = cert_str or cand.certifications
+        cand.projects = proj_str
+        cand.certifications = cert_str
         cand.resume_path = filename
         cand.is_demo = False
 
     db.commit()
     db.refresh(cand)
+
+    # Index Candidate profile embedding in FAISS
+    vector_store.upsert_candidate(
+        cand.candidate_id,
+        build_candidate_embedding_text(
+            skills=cand.skills or "",
+            experience=cand.experience or "",
+            education=cand.education or "",
+            projects=cand.projects or "",
+            certifications=cand.certifications or "",
+        ),
+    )
 
     return ResumeUploadResponse(
         status="success",
@@ -208,7 +229,26 @@ def get_available_jobs_for_candidate(
                 candidate_skills_raw=cand_skills,
                 job_skills_raw=job.required_skills,
                 candidate_exp_raw=cand_exp,
-                job_exp_raw=job.experience_required
+                job_exp_raw=job.experience_required,
+                candidate_profile={
+                    "name": cand.name,
+                    "education": cand.education or "",
+                    "experience": cand.experience or "",
+                    "skills": cand.skills or "",
+                    "projects": cand.projects or "",
+                    "certifications": cand.certifications or "",
+                },
+                job_info={
+                    "job_title": job.job_title,
+                    "department": job.department or "",
+                    "required_skills": job.required_skills or "",
+                    "experience_required": job.experience_required or "",
+                    "job_description": job.job_description or "",
+                },
+                candidate_id=cand.candidate_id,
+                job_id=job.job_id,
+                use_vector=True,
+                use_llm=False,
             )
             score = eval_res["match_score"]
         else:
@@ -265,12 +305,31 @@ def apply_to_job(
         db.commit()
         db.refresh(cand)
 
-    # Evaluate compatibility match
+    # Evaluate compatibility match using FAISS (all-MiniLM-L6-v2) + LLM chain (Azure OpenAI -> Gemini fallback)
     eval_res = evaluate_candidate_match(
         candidate_skills_raw=cand.skills,
         job_skills_raw=job.required_skills,
         candidate_exp_raw=cand.experience,
-        job_exp_raw=job.experience_required
+        job_exp_raw=job.experience_required,
+        candidate_profile={
+            "name": cand.name,
+            "education": cand.education or "",
+            "experience": cand.experience or "",
+            "skills": cand.skills or "",
+            "projects": cand.projects or "",
+            "certifications": cand.certifications or "",
+        },
+        job_info={
+            "job_title": job.job_title,
+            "department": job.department or "",
+            "required_skills": job.required_skills or "",
+            "experience_required": job.experience_required or "",
+            "job_description": job.job_description or "",
+        },
+        candidate_id=cand.candidate_id,
+        job_id=job.job_id,
+        use_vector=True,
+        use_llm=True,
     )
 
     # Check if already applied
@@ -278,45 +337,18 @@ def apply_to_job(
         CandidateMatch.candidate_id == cand.candidate_id,
         CandidateMatch.job_id == job_id
     ).first()
+    reapply = existing_match is not None and existing_match.status == "Rejected"
 
-    if existing_match:
-        existing_match.match_score = eval_res["match_score"]
-        existing_match.hiring_score = eval_res["hiring_score"]
-        if existing_match.status == "Rejected":
-            existing_match.status = "Applied"
-        db.commit()
-        match_obj = existing_match
-    else:
-        match_obj = CandidateMatch(
-            candidate_id=cand.candidate_id,
-            job_id=job.job_id,
-            match_score=eval_res["match_score"],
-            hiring_score=eval_res["hiring_score"],
-            status="Applied"
-        )
-        db.add(match_obj)
-        db.commit()
-        db.refresh(match_obj)
-
-    # Ensure Skill Gap Report exists
-    gap = db.query(SkillGapReport).filter(
-        SkillGapReport.candidate_id == cand.candidate_id,
-        SkillGapReport.job_id == job.job_id
-    ).first()
-
-    if not gap:
-        gap = SkillGapReport(
-            candidate_id=cand.candidate_id,
-            job_id=job.job_id,
-            matched_skills=json.dumps(eval_res["matched_skills"]),
-            missing_skills=json.dumps(eval_res["missing_skills"]),
-            recommended_courses=json.dumps(eval_res["recommended_courses"])
-        )
-        db.add(gap)
-    else:
-        gap.matched_skills = json.dumps(eval_res["matched_skills"])
-        gap.missing_skills = json.dumps(eval_res["missing_skills"])
-        gap.recommended_courses = json.dumps(eval_res["recommended_courses"])
+    match_obj, _ = persist_match_and_skill_gap(
+        db=db,
+        candidate_id=cand.candidate_id,
+        job_id=job.job_id,
+        eval_res=eval_res,
+        default_status="Applied",
+        overwrite_status=(existing_match is None or reapply),
+    )
+    db.commit()
+    db.refresh(match_obj)
 
     # Ensure customized interview questions exist
     existing_q_count = db.query(InterviewQuestion).filter(
@@ -350,6 +382,10 @@ def apply_to_job(
         job_title=job.job_title,
         match_score=eval_res["match_score"],
         hiring_score=eval_res["hiring_score"],
+        skill_match_score=eval_res.get("skill_match_score"),
+        experience_match_score=eval_res.get("experience_match_score"),
+        semantic_similarity=eval_res.get("semantic_similarity"),
+        scoring_engine=eval_res.get("scoring_engine"),
         application_status=match_obj.status
     )
 
@@ -387,14 +423,42 @@ def get_candidate_applications(
         matched_skills = safe_json_loads(gap.matched_skills) if gap else []
         missing_skills = safe_json_loads(gap.missing_skills) if gap else []
         recommended_courses = safe_json_loads(gap.recommended_courses) if gap else []
+        learning_plan_raw = safe_json_loads(gap.learning_plan) if (gap and gap.learning_plan) else []
 
         eval_res = evaluate_candidate_match(
             candidate_skills_raw=cand.skills,
             job_skills_raw=job.required_skills,
             candidate_exp_raw=cand.experience,
-            job_exp_raw=job.experience_required
+            job_exp_raw=job.experience_required,
+            candidate_profile={
+                "name": cand.name,
+                "education": cand.education or "",
+                "experience": cand.experience or "",
+                "skills": cand.skills or "",
+                "projects": cand.projects or "",
+                "certifications": cand.certifications or "",
+            },
+            job_info={
+                "job_title": job.job_title,
+                "department": job.department or "",
+                "required_skills": job.required_skills or "",
+                "experience_required": job.experience_required or "",
+                "job_description": job.job_description or "",
+            },
+            candidate_id=cand.candidate_id,
+            job_id=job.job_id,
+            use_vector=True,
+            use_llm=False,
         )
-        recommendation_notes = eval_res.get("recommendation_notes", "")
+        if not learning_plan_raw:
+            learning_plan_raw = eval_res.get("learning_recommendations", [])
+        recommendation_notes = (gap.recommendation_notes if gap and gap.recommendation_notes else None) or match.evaluation_summary or eval_res.get("recommendation_notes", "")
+
+        learning_items = [
+            LearningRecommendationItem(**lr)
+            for lr in learning_plan_raw
+            if isinstance(lr, dict)
+        ]
 
         q_records = db.query(InterviewQuestion).filter(
             InterviewQuestion.candidate_id == cand.candidate_id,
@@ -424,10 +488,15 @@ def get_candidate_applications(
             status=match.status,
             match_score=match.match_score,
             hiring_score=match.hiring_score,
+            skill_match_score=match.skill_match_score if match.skill_match_score is not None else eval_res.get("skill_match_score"),
+            experience_match_score=match.experience_match_score if match.experience_match_score is not None else eval_res.get("experience_match_score"),
+            semantic_similarity=match.semantic_similarity if match.semantic_similarity is not None else eval_res.get("semantic_similarity"),
+            scoring_engine=match.scoring_engine or eval_res.get("scoring_engine"),
             matched_skills=matched_skills,
             missing_skills=missing_skills,
             recommendation_notes=recommendation_notes,
             recommended_courses=recommended_courses,
+            learning_recommendations=learning_items,
             questions=questions
         ))
 

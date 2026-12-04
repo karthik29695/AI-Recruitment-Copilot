@@ -13,6 +13,12 @@ export async function postJobApi(jobData) {
   });
 }
 
+export async function deleteJobApi(jobId) {
+  return await apiRequest(`/recruiter/jobs/${jobId}`, {
+    method: 'DELETE',
+  });
+}
+
 export async function getJobCandidatesApi(jobId) {
   return await apiRequest(`/recruiter/jobs/${jobId}/candidates`, {
     method: 'GET',
@@ -22,6 +28,12 @@ export async function getJobCandidatesApi(jobId) {
 export async function getCandidateAnalysisApi(jobId, candidateId) {
   return await apiRequest(`/recruiter/jobs/${jobId}/candidates/${candidateId}/analysis`, {
     method: 'GET',
+  });
+}
+
+export async function evaluateJobCandidatesApi(jobId) {
+  return await apiRequest(`/recruiter/jobs/${jobId}/evaluate`, {
+    method: 'POST',
   });
 }
 
@@ -41,13 +53,17 @@ export async function uploadResumeApi(file) {
   });
 }
 
-export async function uploadJDApi({ file, rawText }) {
+export async function uploadJDApi(payload) {
   const formData = new FormData();
-  if (file) {
-    formData.append('file', file);
-  }
-  if (rawText) {
-    formData.append('raw_text', rawText);
+  if (payload instanceof File) {
+    formData.append('file', payload);
+  } else if (payload && typeof payload === 'object') {
+    if (payload.file) {
+      formData.append('file', payload.file);
+    }
+    if (payload.rawText) {
+      formData.append('raw_text', payload.rawText);
+    }
   }
   return await apiRequest('/recruiter/upload_jd', {
     method: 'POST',

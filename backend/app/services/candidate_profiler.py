@@ -2,13 +2,18 @@ import re
 import os
 import json
 from typing import Dict, Any, List, Optional
-from app.services.skill_ontology import SKILL_ALIAS_MAP, normalize_skill, normalize_skill_list
+from app.services.skill_ontology import (
+    SKILL_ALIAS_MAP,
+    NON_TECH_COMPETENCIES,
+    normalize_skill,
+    normalize_skill_list,
+)
 
 DEGREE_PATTERNS = [
-    r"(?i)\b(?:ph\.?d|doctorate)(?:\s+(?:in|of)\s+[a-zA-Z\s]+)?\b",
-    r"(?i)\b(?:m\.?s\.?|m\.?tech|m\.?e\.?|master(?:'s)?\s+(?:of\s+science|of\s+technology|of\s+engineering|degree)?)(?:\s+(?:in|of)\s+[a-zA-Z\s]+)?\b",
-    r"(?i)\b(?:b\.?tech|b\.?e\.?|b\.?s\.?|bachelor(?:'s)?\s+(?:of\s+technology|of\s+engineering|of\s+science|degree)?)(?:\s+(?:in|of)\s+[a-zA-Z\s]+)?\b",
-    r"(?i)\b(?:bca|mca|bba|mba)(?:\s+(?:in|of)\s+[a-zA-Z\s]+)?\b"
+    r"(?i)\b(?:ph\.?d|doctorate)(?:\s+(?:in|of)\s+[a-zA-Z]+(?:[ \t]+[a-zA-Z]+){0,5})?\b",
+    r"(?i)\b(?:m\.?s\.?|m\.?tech|m\.?e\.?|master(?:'s)?\s+(?:of\s+science|of\s+technology|of\s+engineering|degree)?)(?:\s+(?:in|of)\s+[a-zA-Z]+(?:[ \t]+[a-zA-Z]+){0,5})?\b",
+    r"(?i)\b(?:b\.?tech|b\.?e\.?|b\.?s\.?|bachelor(?:'s)?\s+(?:of\s+technology|of\s+engineering|of\s+science|degree)?)(?:\s+(?:in|of)\s+[a-zA-Z]+(?:[ \t]+[a-zA-Z]+){0,5})?\b",
+    r"(?i)\b(?:bca|mca|bba|mba)(?:\s+(?:in|of)\s+[a-zA-Z]+(?:[ \t]+[a-zA-Z]+){0,5})?\b"
 ]
 
 COMMON_CERT_PATTERNS = [
@@ -27,14 +32,15 @@ BULLET_CHARS = ('●', '•', '▪', '▫', '–', '-', '*', '—')
 def extract_sections(text: str) -> Dict[str, str]:
     """Segment resume text into thematic sections: education, experience, skills, projects, certifications, leadership, achievements."""
     section_headers = {
-        "education": r"(?i)\b(?:education|academic background|qualification|academics)\b",
-        "experience": r"(?i)\b(?:work experience|experience|employment history|professional experience|internships?)\b",
-        "skills": r"(?i)\b(?:skills|technical skills|competencies|technologies|technical expertise)\b",
-        "projects": r"(?i)\b(?:projects|academic projects|key projects|personal projects)\b",
-        "certifications": r"(?i)\b(?:certifications|certificates|licenses|courses|accreditations)\b",
-        "leadership": r"(?i)\b(?:leadership|hackathons?|leadership & hackathons?|extracurricular activities?|co-curricular)\b",
-        "achievements": r"(?i)\b(?:achievements?|awards?|honors?|programs?|accomplishments?|achievements & programs?)\b",
-        "publications": r"(?i)\b(?:publications?|patents?|research papers?)\b"
+        "header": r"(?i)^(?:professional\s+summary|career\s+summary|summary|profile|objective|about\s+me)$",
+        "education": r"(?i)\b(?:education|academic\s+background|qualification|academics)\b",
+        "experience": r"(?i)\b(?:work\s+experience|professional\s+experience|employment\s+history|experience|internships?)\b",
+        "skills": r"(?i)\b(?:skills|technical\s+skills|core\s+competencies|competencies|technologies|technical\s+expertise|hr\s+technology|tools|knowledge\s+areas)\b",
+        "projects": r"(?i)\b(?:projects|academic\s+projects|key\s+projects|personal\s+projects)\b",
+        "certifications": r"(?i)\b(?:certifications?|certificates|licenses|professional\s+development|accreditations|courses)\b",
+        "leadership": r"(?i)\b(?:leadership|hackathons?|leadership\s*&\s*hackathons?|extracurricular\s+activities?|co-curricular)\b",
+        "achievements": r"(?i)\b(?:selected\s+achievements?|achievements?|awards?|honors?|programs?|accomplishments?|achievements\s*&\s*programs?)\b",
+        "publications": r"(?i)\b(?:publications?|patents?|research\s+papers?)\b"
     }
 
     lines = text.split("\n")
@@ -56,11 +62,14 @@ def extract_sections(text: str) -> Dict[str, str]:
         if not stripped:
             continue
         
-        # Check if line is a section header (usually short, e.g. <= 40 chars)
+        # Check if line is a standalone section header (short heading, not a full sentence or bullet)
         matched_section = None
-        if len(stripped) <= 40:
+        is_bullet = stripped.startswith(BULLET_CHARS) or bool(re.match(r"^\d+[.)]\s+", stripped))
+        word_count = len(stripped.split())
+        if len(stripped) <= 65 and word_count <= 7 and not is_bullet and not stripped.endswith("."):
+            heading_candidate = stripped.rstrip(":").strip()
             for s_name, s_pat in section_headers.items():
-                if re.search(s_pat, stripped):
+                if re.search(s_pat, heading_candidate):
                     matched_section = s_name
                     break
         
@@ -112,52 +121,75 @@ def extract_name(text: str, email: Optional[str] = None) -> str:
 
 def extract_skills(text: str) -> List[str]:
     """
-    Extract technical and professional skills and map them to their canonical representation.
+    Extract technical and domain competencies and map them to their canonical representation.
     Guarantees that acronyms like 'DSA' map to 'Data Structures & Algorithms',
-    'K8s' to 'Kubernetes', 'ML' to 'Machine Learning', etc.
+    'K8s' to 'Kubernetes', 'ML' to 'Machine Learning', plus HR/management skills.
     """
     lower_text = " " + text.lower() + " "
     matched_canonical: Set[str] = set()
 
-    # Search through alias dictionary
-    # Sort aliases by length descending so longer phrases match first (e.g. 'data structures and algorithms' before 'algorithms')
+    # 1. Technical / IT canonical alias dictionary (longest phrase first)
     sorted_aliases = sorted(SKILL_ALIAS_MAP.keys(), key=lambda x: len(x), reverse=True)
-
     for alias in sorted_aliases:
-        # Avoid single-letter false positives
         if len(alias) <= 1:
             continue
         pattern = r'(?:\b|\W)' + re.escape(alias) + r'(?:\b|\W)'
         if re.search(pattern, lower_text):
-            canonical = SKILL_ALIAS_MAP[alias]
+            matched_canonical.add(SKILL_ALIAS_MAP[alias])
+
+    # 2. Domain & HR / Management competencies
+    for phrase, canonical in NON_TECH_COMPETENCIES.items():
+        if re.search(r'\b' + re.escape(phrase) + r'\b', lower_text):
             matched_canonical.add(canonical)
 
     return sorted(list(matched_canonical))
 
-def extract_experience(text: str) -> Dict[str, Any]:
-    exp_pattern = r'(?i)(\d+(?:\.\d+)?)\s*(?:\+)?\s*(?:years?|yrs?)(?:\s+(?:of\s+)?experience)?'
-    match = re.search(exp_pattern, text)
-    if match:
-        years_num = match.group(1)
-        return {
-            "summary": f"{years_num} years",
-            "years": float(years_num)
-        }
+def extract_experience(text: str, full_text: str = "") -> Dict[str, Any]:
+    search_pool = [text, full_text] if full_text and full_text != text else [text]
+    exp_pattern = r'(?i)(\d+(?:\.\d+)?)\s*(?:\+)?\s*(?:years?|yrs?)(?:\s+(?:of\s+)?(?:[a-zA-Z]+\s+){0,3}?experience)?'
+    for scope in search_pool:
+        match = re.search(exp_pattern, scope)
+        if match:
+            years_num = match.group(1)
+            return {
+                "summary": f"{years_num}+ years" if "+" in match.group(0) else f"{years_num} years",
+                "years": float(years_num)
+            }
 
-    date_ranges = re.findall(r'\b(20\d{2})\s*(?:-|to)\s*(20\d{2}|present|current)\b', text, re.IGNORECASE)
+    from datetime import datetime
+    current_year = datetime.now().year
+    date_ranges = re.findall(
+        r'\b(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s+)?(20\d{2}|19\d{2})\s*(?:-|–|—|to)\s*(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s+)?(20\d{2}|present|current)\b',
+        text,
+        re.IGNORECASE
+    )
     if date_ranges:
-        total_years = len(date_ranges) * 1.5
+        total_years = 0.0
+        for start_y, end_y in date_ranges:
+            sy = int(start_y)
+            ey = current_year if end_y.lower() in ("present", "current") else int(end_y)
+            total_years += max(ey - sy, 0.5)
+        rounded_yrs = max(round(total_years, 1), 1.0)
         return {
-            "summary": f"{int(total_years)} years (estimated)",
-            "years": total_years
+            "summary": f"{int(round(rounded_yrs))} years (estimated)",
+            "years": rounded_yrs
         }
 
     return {"summary": "Entry Level / Fresher", "years": 1.0}
 
 def extract_education(text: str, edu_section: str = "") -> str:
-    search_scope = (edu_section + "\n" + text) if edu_section else text
+    search_scope = edu_section if edu_section else text
+    # Check line-by-line in education section first so degree and institution pair accurately
+    if edu_section:
+        for line in edu_section.split("\n"):
+            line_clean = " ".join(line.split()).strip()
+            if not line_clean:
+                continue
+            for pattern in DEGREE_PATTERNS:
+                if re.search(pattern, line_clean):
+                    return line_clean[:120]
+
     degrees_found = []
-    
     for pattern in DEGREE_PATTERNS:
         match = re.search(pattern, search_scope)
         if match:
@@ -165,7 +197,10 @@ def extract_education(text: str, edu_section: str = "") -> str:
             cleaned = " ".join(matched_segment.split())[:80]
             degrees_found.append(cleaned)
 
-    uni_match = re.search(r'(?i)\b([A-Za-z\s]+(?:University|Institute of Technology|Institute|College|Academy))\b', search_scope)
+    uni_match = re.search(
+        r'(?i)\b((?:[A-Za-z]+[ \t]+){1,6}(?:University|Institute of Technology|Institute|College|Academy))\b',
+        search_scope,
+    )
     institution = uni_match.group(1).strip() if uni_match else ""
 
     if degrees_found and institution:
@@ -175,28 +210,34 @@ def extract_education(text: str, edu_section: str = "") -> str:
     elif institution:
         return institution
 
-    return "Bachelor of Technology (Computer Science)"
+    return "Education Not Specified"
 
 def extract_certifications(text: str, cert_section: str = "") -> List[str]:
-    search_scope = (cert_section + "\n" + text) if cert_section else text
-    found_certs = set()
+    found_certs: List[str] = []
+    seen_lower: Set[str] = set()
 
-    for pattern in COMMON_CERT_PATTERNS:
-        matches = re.finditer(pattern, search_scope)
-        for m in matches:
-            cert_text = m.group(0).strip()
-            if 4 <= len(cert_text) <= 80:
-                cleaned = " ".join(cert_text.split()).title()
-                found_certs.add(cleaned)
+    def add_cert(val: str):
+        clean = " ".join(val.split()).strip()
+        if 4 <= len(clean) <= 140 and clean.lower() not in seen_lower:
+            seen_lower.add(clean.lower())
+            found_certs.append(clean)
 
-    # Fallback to lines in cert_section
+    # 1. Primary: lines directly inside the Certifications / Professional Development section
     if cert_section:
         for line in cert_section.split("\n"):
             line_str = line.lstrip("●•▪▫-*–— \t0123456789.)").strip()
-            if 5 <= len(line_str) <= 85:
-                found_certs.add(line_str)
+            if len(line_str) >= 5:
+                add_cert(line_str)
 
-    return sorted(list(found_certs))[:6]
+    # 2. Secondary: well-known accredited cert patterns across section/document
+    search_scope = cert_section if cert_section else text
+    for pattern in COMMON_CERT_PATTERNS:
+        for m in re.finditer(pattern, search_scope):
+            cert_text = m.group(0).strip()
+            if 4 <= len(cert_text) <= 85:
+                add_cert(cert_text)
+
+    return found_certs[:8]
 
 def is_project_header(line: str, url: Optional[str] = None) -> bool:
     if url:
@@ -228,8 +269,11 @@ def is_project_header(line: str, url: Optional[str] = None) -> bool:
 def extract_projects(text: str, proj_section: str = "") -> List[Dict[str, Any]]:
     """
     Extract structured projects with titles, repository/demo URLs, and substantive architectural highlights.
+    Only scans the dedicated Projects section so non-project resumes do not get bogus header/summary projects.
     """
-    search_scope = proj_section if proj_section else text
+    if not proj_section or not proj_section.strip():
+        return []
+    search_scope = proj_section
     raw_lines = [l.strip() for l in search_scope.split('\n') if l.strip()]
 
     projects: List[Dict[str, Any]] = []
@@ -303,7 +347,7 @@ def parse_candidate_profile(raw_text: str, filename: str = "Resume.pdf") -> Dict
     phone = extract_phone(raw_text)
     name = extract_name(sections["header"] or raw_text, email)
     skills = extract_skills(raw_text)
-    exp_info = extract_experience(sections["experience"] or raw_text)
+    exp_info = extract_experience(sections["experience"] or raw_text, raw_text)
     education = extract_education(raw_text, sections["education"])
     certifications = extract_certifications(raw_text, sections["certifications"])
     projects = extract_projects(raw_text, sections["projects"])

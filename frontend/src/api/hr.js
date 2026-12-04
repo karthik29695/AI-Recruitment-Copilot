@@ -24,3 +24,9 @@ export async function updateHRCandidateStatusApi(matchId, status) {
     body: JSON.stringify({ status }),
   });
 }
+
+export async function deleteHRRequisitionApi(jobId) {
+  return await apiRequest(`/hr/requisitions/${jobId}`, {
+    method: 'DELETE',
+  });
+}

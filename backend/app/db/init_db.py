@@ -42,6 +42,31 @@ def init_db(db: Session):
             if "certifications" not in cand_cols:
                 conn.execute(text("ALTER TABLE candidates ADD COLUMN certifications TEXT"))
                 conn.commit()
+
+            # Check Milestone 2 columns on candidate_matches
+            res_m = conn.execute(text("PRAGMA table_info(candidate_matches)")).fetchall()
+            match_cols = [r[1] for r in res_m]
+            for col_name, col_type in [
+                ("skill_match_score", "FLOAT"),
+                ("experience_match_score", "FLOAT"),
+                ("semantic_similarity", "FLOAT"),
+                ("scoring_engine", "VARCHAR"),
+                ("evaluation_summary", "TEXT"),
+            ]:
+                if col_name not in match_cols:
+                    conn.execute(text(f"ALTER TABLE candidate_matches ADD COLUMN {col_name} {col_type}"))
+                    conn.commit()
+
+            # Check Milestone 2 columns on skill_gap_reports
+            res_sg = conn.execute(text("PRAGMA table_info(skill_gap_reports)")).fetchall()
+            sg_cols = [r[1] for r in res_sg]
+            for col_name, col_type in [
+                ("learning_plan", "TEXT"),
+                ("recommendation_notes", "TEXT"),
+            ]:
+                if col_name not in sg_cols:
+                    conn.execute(text(f"ALTER TABLE skill_gap_reports ADD COLUMN {col_name} {col_type}"))
+                    conn.commit()
     except Exception as e:
         pass
     
@@ -211,7 +236,9 @@ def init_db(db: Session):
                 candidate_skills_raw=cand.skills,
                 job_skills_raw=job.required_skills,
                 candidate_exp_raw=cand.experience,
-                job_exp_raw=job.experience_required
+                job_exp_raw=job.experience_required,
+                use_vector=False,
+                use_llm=False,
             )
 
             if not match:

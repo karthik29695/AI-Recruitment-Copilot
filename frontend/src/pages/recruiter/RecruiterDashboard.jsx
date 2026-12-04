@@ -1,10 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import ExpandableJobDetails from '../../components/ExpandableJobDetails';
 import { 
   getJobsApi, 
   postJobApi, 
+  deleteJobApi,
   getJobCandidatesApi, 
   getCandidateAnalysisApi, 
+  evaluateJobCandidatesApi,
   regenerateQuestionsApi,
   uploadResumeApi,
   uploadJDApi
@@ -36,7 +39,8 @@ import {
   Search,
   Filter,
   TrendingUp,
-  ArrowRight
+  ArrowRight,
+  Trash2
 } from 'lucide-react';
 
 export default function RecruiterDashboard() {
@@ -53,6 +57,9 @@ export default function RecruiterDashboard() {
   const [loadingJobs, setLoadingJobs] = useState(true);
   const [jobSearch, setJobSearch] = useState('');
   const [deptFilter, setDeptFilter] = useState('All');
+  const [confirmDeleteJobId, setConfirmDeleteJobId] = useState(null);
+  const [deletingJobId, setDeletingJobId] = useState(null);
+  const [jobNotification, setJobNotification] = useState(null);
 
   // Candidates list for selected job
   const [candidates, setCandidates] = useState([]);
@@ -63,6 +70,7 @@ export default function RecruiterDashboard() {
   const [candidateAnalysis, setCandidateAnalysis] = useState(null);
   const [loadingAnalysis, setLoadingAnalysis] = useState(false);
   const [regeneratingQuestions, setRegeneratingQuestions] = useState(false);
+  const [evaluatingBatch, setEvaluatingBatch] = useState(false);
 
   // Resume upload state
   const [uploadingResume, setUploadingResume] = useState(false);
@@ -86,26 +94,36 @@ export default function RecruiterDashboard() {
     loadJobs();
   }, []);
 
-  // When selectedJobId changes, load its candidate rankings
+  // When selectedJobId changes, clear stale candidate selection immediately and load new job's candidates
   useEffect(() => {
+    setCandidates([]);
+    setSelectedCandidateId(null);
+    setCandidateAnalysis(null);
     if (selectedJobId) {
       loadCandidatesForJob(selectedJobId);
     }
   }, [selectedJobId]);
 
-  // When selectedCandidateId changes, load detailed analysis
+  // When selectedCandidateId changes, only load detailed analysis if candidate belongs to active job
   useEffect(() => {
-    if (selectedJobId && selectedCandidateId) {
+    if (selectedJobId && selectedCandidateId && candidates.some(c => c.candidate_id === selectedCandidateId)) {
       loadAnalysis(selectedJobId, selectedCandidateId);
+    } else {
+      setCandidateAnalysis(null);
     }
-  }, [selectedJobId, selectedCandidateId]);
+  }, [selectedJobId, selectedCandidateId, candidates]);
 
   async function loadJobs() {
     setLoadingJobs(true);
     try {
       const data = await getJobsApi();
       setJobs(data);
-      if (data.length > 0 && !selectedJobId) {
+      if (!data || data.length === 0) {
+        setSelectedJobId(null);
+        setCandidates([]);
+        setSelectedCandidateId(null);
+        setCandidateAnalysis(null);
+      } else if (!selectedJobId || !data.some(j => j.job_id === selectedJobId)) {
         setSelectedJobId(data[0].job_id);
       }
     } catch (err) {
@@ -158,6 +176,56 @@ export default function RecruiterDashboard() {
     }
   }
 
+  async function handleBatchEvaluate() {
+    if (!selectedJobId) return;
+    setEvaluatingBatch(true);
+    try {
+      const res = await evaluateJobCandidatesApi(selectedJobId);
+      if (res?.ranked_candidates) {
+        setCandidates(res.ranked_candidates);
+        if (selectedCandidateId) {
+          await loadAnalysis(selectedJobId, selectedCandidateId);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to evaluate candidates:', err);
+    } finally {
+      setEvaluatingBatch(false);
+    }
+  }
+
+  async function handleDeleteJob(jobId, jobTitle) {
+    setDeletingJobId(jobId);
+    setJobNotification(null);
+    try {
+      await deleteJobApi(jobId);
+      setConfirmDeleteJobId(null);
+      const updatedJobs = await getJobsApi();
+      setJobs(updatedJobs);
+      if (selectedJobId === jobId || !updatedJobs.some(j => j.job_id === selectedJobId)) {
+        setCandidates([]);
+        setSelectedCandidateId(null);
+        setCandidateAnalysis(null);
+        if (updatedJobs.length > 0) {
+          setSelectedJobId(updatedJobs[0].job_id);
+        } else {
+          setSelectedJobId(null);
+        }
+      }
+      setJobNotification({
+        type: 'success',
+        message: `Job requisition '${jobTitle}' was permanently removed.`
+      });
+    } catch (err) {
+      setJobNotification({
+        type: 'error',
+        message: err.message || 'Failed to remove job requisition.'
+      });
+    } finally {
+      setDeletingJobId(null);
+    }
+  }
+
   async function handleResumeUpload(e) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -194,10 +262,17 @@ export default function RecruiterDashboard() {
         if (!selectedJdFile) {
           throw new Error('Please select a PDF or DOCX Job Description document.');
         }
-        const created = await uploadJDApi(selectedJdFile);
+        const created = await uploadJDApi({ file: selectedJdFile });
         const refreshedJobs = await getJobsApi();
         setJobs(refreshedJobs);
+        setCandidates([]);
+        setSelectedCandidateId(null);
+        setCandidateAnalysis(null);
         setSelectedJobId(created.job_id);
+        setSelectedJdFile(null);
+        if (jdFileInputRef.current) {
+          jdFileInputRef.current.value = '';
+        }
       } else {
         if (!newJobTitle.trim() || !newJobSkills.trim()) {
           throw new Error('Please fill in Job Title and Required Skills.');
@@ -211,6 +286,9 @@ export default function RecruiterDashboard() {
         });
         const refreshedJobs = await getJobsApi();
         setJobs(refreshedJobs);
+        setCandidates([]);
+        setSelectedCandidateId(null);
+        setCandidateAnalysis(null);
         setSelectedJobId(created.job_id);
       }
 
@@ -308,7 +386,10 @@ export default function RecruiterDashboard() {
           </button>
 
           <button
-            onClick={() => setActiveTab('jobs_posted')}
+            onClick={() => {
+              setActiveTab('jobs_posted');
+              loadJobs();
+            }}
             className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
               activeTab === 'jobs_posted'
                 ? 'bg-blue-600 text-white shadow-sm'
@@ -325,7 +406,10 @@ export default function RecruiterDashboard() {
           </button>
 
           <button
-            onClick={() => setActiveTab('applicants_matching')}
+            onClick={() => {
+              setActiveTab('applicants_matching');
+              loadJobs();
+            }}
             className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
               activeTab === 'applicants_matching'
                 ? 'bg-blue-600 text-white shadow-sm'
@@ -536,6 +620,26 @@ export default function RecruiterDashboard() {
       {activeTab === 'jobs_posted' && (
         <div className="space-y-6">
           
+          {jobNotification && (
+            <div className={`p-4 rounded-xl text-xs sm:text-sm flex items-center justify-between gap-3 border ${
+              jobNotification.type === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-red-50 border-red-200 text-red-800'
+            }`}>
+              <div className="flex items-center gap-2 font-semibold">
+                {jobNotification.type === 'success' ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
+                )}
+                <span>{jobNotification.message}</span>
+              </div>
+              <button onClick={() => setJobNotification(null)} className="text-slate-400 hover:text-slate-600 font-bold">
+                ✕
+              </button>
+            </div>
+          )}
+
           {/* Controls: Search, Filter, Post Button */}
           <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="relative flex-1">
@@ -623,48 +727,62 @@ export default function RecruiterDashboard() {
                         </div>
                       </div>
 
-                      <p className="text-xs text-slate-600 line-clamp-2 mb-3">
-                        {job.job_description || 'Active technical job requisition.'}
-                      </p>
-
-                      <div className="space-y-2 mb-4">
-                        <div className="text-xs text-slate-500">
-                          Experience Required: <strong className="text-slate-700">{job.experience_required}</strong>
-                        </div>
-
-                        {skills.length > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            {skills.slice(0, 5).map((s, idx) => (
-                              <span key={idx} className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-medium">
-                                {s}
-                              </span>
-                            ))}
-                            {skills.length > 5 && (
-                              <span className="px-1.5 py-0.5 text-[11px] text-slate-400">
-                                +{skills.length - 5} more
-                              </span>
-                            )}
-                          </div>
-                        )}
+                      <div className="mb-4">
+                        <ExpandableJobDetails
+                          description={job.job_description || 'Active technical job requisition.'}
+                          skills={skills}
+                          experience={job.experience_required}
+                          accent="blue"
+                        />
                       </div>
                     </div>
 
-                    <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+                    <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
                       <span className="text-[11px] text-slate-400">
                         Posted {job.created_at ? new Date(job.created_at).toLocaleDateString() : 'Recently'}
                       </span>
 
-                      <button
-                        onClick={() => {
-                          setSelectedJobId(job.job_id);
-                          setActiveTab('applicants_matching');
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors shadow-xs"
-                      >
-                        <Users className="w-3.5 h-3.5" />
-                        <span>Review Applicants ({job.applicants_count})</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center gap-2">
+                        {confirmDeleteJobId === job.job_id ? (
+                          <div className="inline-flex items-center gap-1.5 bg-rose-50 border border-rose-200 px-2 py-1 rounded-xl">
+                            <button
+                              onClick={() => handleDeleteJob(job.job_id, job.job_title)}
+                              disabled={deletingJobId === job.job_id}
+                              className="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-colors disabled:opacity-50"
+                            >
+                              {deletingJobId === job.job_id ? 'Removing...' : 'Confirm'}
+                            </button>
+                            <button
+                              onClick={() => setConfirmDeleteJobId(null)}
+                              disabled={deletingJobId === job.job_id}
+                              className="px-2 py-0.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-semibold"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => setConfirmDeleteJobId(job.job_id)}
+                            title="Remove job requisition"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Remove</span>
+                          </button>
+                        )}
+
+                        <button
+                          onClick={() => {
+                            setSelectedJobId(job.job_id);
+                            setActiveTab('applicants_matching');
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors shadow-xs"
+                        >
+                          <Users className="w-3.5 h-3.5" />
+                          <span>Review ({job.applicants_count})</span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -736,16 +854,13 @@ export default function RecruiterDashboard() {
                   <span className="text-xs text-slate-400">Experience Required: {activeJob.experience_required}</span>
                 </div>
                 <h2 className="text-xl sm:text-2xl font-bold">{activeJob.job_title}</h2>
-                <p className="text-xs text-slate-300 max-w-3xl line-clamp-2 mt-1">
-                  {activeJob.job_description || 'Active technical job requisition.'}
-                </p>
-                <div className="flex flex-wrap items-center gap-1.5 pt-2">
-                  <span className="text-xs text-slate-400 font-semibold mr-1">Required Skills:</span>
-                  {activeJob.required_skills?.split(',').map((skill, idx) => (
-                    <span key={idx} className="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-200 text-[11px]">
-                      {skill.trim()}
-                    </span>
-                  ))}
+                <div className="pt-1">
+                  <ExpandableJobDetails
+                    description={activeJob.job_description || 'Active technical job requisition.'}
+                    skills={activeJob.required_skills ? activeJob.required_skills.split(',').map(s => s.trim()).filter(Boolean) : []}
+                    accent="blue"
+                    dark={true}
+                  />
                 </div>
               </div>
 
@@ -759,18 +874,31 @@ export default function RecruiterDashboard() {
             </div>
           )}
 
-          {/* Two-Column Candidate Rankings + Detailed Evaluation Dossier */}
+          {/* Two-Column Candidate Rankings + Detailed Evaluation Dossier (only shown when a requisition is active) */}
+          {activeJob && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             
             {/* Left Column (5 Cols): Candidate Rankings */}
             <div className="lg:col-span-5 space-y-4">
               <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
-                    <Users className="w-4 h-4 text-blue-600" />
-                    Applicant Rankings ({candidates.length})
-                  </h3>
-                  <span className="text-xs text-slate-400">Sorted by Match Fit</span>
+                <div className="flex items-center justify-between mb-4 gap-2">
+                  <div>
+                    <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+                      <Users className="w-4 h-4 text-blue-600" />
+                      Applicant Rankings ({candidates.length})
+                    </h3>
+                    <span className="text-[11px] text-slate-400">Ranked by AI Hiring Score</span>
+                  </div>
+                  {candidates.length > 0 && (
+                    <button
+                      onClick={handleBatchEvaluate}
+                      disabled={evaluatingBatch}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition-colors disabled:opacity-50"
+                    >
+                      <Sparkles className={`w-3.5 h-3.5 ${evaluatingBatch ? 'animate-spin' : ''}`} />
+                      {evaluatingBatch ? 'Scoring...' : 'AI Re-Rank'}
+                    </button>
+                  )}
                 </div>
 
                 {loadingCandidates ? (
@@ -811,7 +939,7 @@ export default function RecruiterDashboard() {
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex items-center gap-2.5">
                               <span className="w-6 h-6 rounded-full bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center">
-                                #{index + 1}
+                                #{cand.rank || index + 1}
                               </span>
                               <div>
                                 <h4 className="font-bold text-slate-900 text-sm leading-tight">{cand.name}</h4>
@@ -918,6 +1046,34 @@ export default function RecruiterDashboard() {
                         <div className="text-lg font-bold text-purple-600 mt-0.5">{candidateAnalysis.status}</div>
                       </div>
                     </div>
+
+                    {(candidateAnalysis.skill_match_score != null || candidateAnalysis.semantic_similarity != null) && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
+                        {candidateAnalysis.skill_match_score != null && (
+                          <div className="px-3 py-1.5 rounded-lg bg-blue-50/70 border border-blue-100 text-[11px] text-blue-900 flex items-center justify-between">
+                            <span>Skill Match</span>
+                            <strong>{candidateAnalysis.skill_match_score}%</strong>
+                          </div>
+                        )}
+                        {candidateAnalysis.experience_match_score != null && (
+                          <div className="px-3 py-1.5 rounded-lg bg-indigo-50/70 border border-indigo-100 text-[11px] text-indigo-900 flex items-center justify-between">
+                            <span>Exp Match</span>
+                            <strong>{candidateAnalysis.experience_match_score}%</strong>
+                          </div>
+                        )}
+                        {candidateAnalysis.semantic_similarity != null && (
+                          <div className="px-3 py-1.5 rounded-lg bg-emerald-50/70 border border-emerald-100 text-[11px] text-emerald-900 flex items-center justify-between">
+                            <span>Vector Fit</span>
+                            <strong>{candidateAnalysis.semantic_similarity}%</strong>
+                          </div>
+                        )}
+                        {candidateAnalysis.scoring_engine && (
+                          <div className="px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-[10px] text-slate-700 font-semibold truncate flex items-center justify-center">
+                            {candidateAnalysis.scoring_engine}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {candidateAnalysis.candidate.education && (
                       <div className="mt-4 flex items-center gap-2 text-xs text-slate-600 bg-slate-50/70 p-2.5 rounded-lg border border-slate-200/60">
@@ -1047,7 +1203,7 @@ export default function RecruiterDashboard() {
                       </div>
                     </div>
 
-                    <div className="bg-blue-50/60 p-4 rounded-xl border border-blue-100 space-y-2">
+                    <div className="bg-blue-50/60 p-4 rounded-xl border border-blue-100 space-y-2.5">
                       <div className="flex items-center gap-2 text-xs font-bold text-blue-900">
                         <BookOpen className="w-4 h-4 text-blue-600" />
                         AI Upskilling Recommendations:
@@ -1055,14 +1211,35 @@ export default function RecruiterDashboard() {
                       <p className="text-xs text-slate-700 leading-relaxed">
                         {candidateAnalysis.recommendation_notes}
                       </p>
-                      {candidateAnalysis.recommended_courses?.length > 0 && (
-                        <div className="flex flex-wrap gap-2 pt-1">
-                          {candidateAnalysis.recommended_courses.map((course, cIdx) => (
-                            <span key={cIdx} className="px-2.5 py-1 rounded-md bg-white border border-blue-200 text-blue-800 text-[11px] font-medium">
-                              📚 {course}
-                            </span>
+                      {candidateAnalysis.learning_recommendations?.length > 0 ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                          {candidateAnalysis.learning_recommendations.map((lr, lIdx) => (
+                            <div key={lIdx} className="p-2.5 rounded-lg bg-white border border-blue-200/80 text-[11px] space-y-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-blue-900">{lr.skill}</span>
+                                <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                  lr.priority === 'High' ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-slate-100 text-slate-700'
+                                }`}>
+                                  {lr.priority}
+                                </span>
+                              </div>
+                              <div className="font-semibold text-slate-800 leading-snug">{lr.course_title}</div>
+                              <div className="text-[10px] text-slate-500">
+                                {lr.provider || 'Curated Track'} {lr.estimated_duration ? `• ${lr.estimated_duration}` : ''}
+                              </div>
+                            </div>
                           ))}
                         </div>
+                      ) : (
+                        candidateAnalysis.recommended_courses?.length > 0 && (
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            {candidateAnalysis.recommended_courses.map((course, cIdx) => (
+                              <span key={cIdx} className="px-2.5 py-1 rounded-md bg-white border border-blue-200 text-blue-800 text-[11px] font-medium">
+                                📚 {course}
+                              </span>
+                            ))}
+                          </div>
+                        )
                       )}
                     </div>
                   </div>
@@ -1125,6 +1302,7 @@ export default function RecruiterDashboard() {
             </div>
 
           </div>
+          )}
 
         </div>
       )}

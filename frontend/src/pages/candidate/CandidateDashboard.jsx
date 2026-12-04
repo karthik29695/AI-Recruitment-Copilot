@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import ExpandableJobDetails from '../../components/ExpandableJobDetails';
 import { 
   getCandidateProfileApi, 
   uploadCandidateResumeApi,
@@ -683,35 +684,15 @@ export default function CandidateDashboard() {
                         )}
                       </div>
 
-                      {/* Job Description */}
-                      <p className="text-xs text-slate-600 line-clamp-3 mb-4 leading-relaxed">
-                        {job.job_description || 'High-impact technical role contributing to scalable applications and robust engineering systems.'}
-                      </p>
-
-                      {/* Experience and Skills */}
-                      <div className="space-y-2 mb-4">
-                        <div className="flex items-center gap-2 text-xs text-slate-500">
-                          <Clock className="w-3.5 h-3.5 text-slate-400" />
-                          <span>Experience Required: <strong className="text-slate-700">{job.experience_required || 'Not specified'}</strong></span>
-                        </div>
-
-                        {reqSkills.length > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            {reqSkills.slice(0, 5).map((skill, sIdx) => (
-                              <span 
-                                key={sIdx}
-                                className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-medium"
-                              >
-                                {skill}
-                              </span>
-                            ))}
-                            {reqSkills.length > 5 && (
-                              <span className="px-1.5 py-0.5 rounded text-[11px] text-slate-400">
-                                +{reqSkills.length - 5} more
-                              </span>
-                            )}
-                          </div>
-                        )}
+                      {/* Expandable Job Description, Experience and Skills */}
+                      <div className="mb-4">
+                        <ExpandableJobDetails
+                          description={job.job_description || 'High-impact role contributing to key initiatives.'}
+                          skills={reqSkills}
+                          experience={job.experience_required || 'Not specified'}
+                          accent="emerald"
+                          showExperienceIcon={true}
+                        />
                       </div>
                     </div>
 
@@ -874,9 +855,31 @@ export default function CandidateDashboard() {
 
                       {/* Learning Recommendation */}
                       {app.recommendation_notes && (
-                        <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-700 leading-relaxed">
-                          <strong className="text-slate-900 block mb-0.5">AI Learning Path Guidance:</strong>
-                          {app.recommendation_notes}
+                        <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-700 leading-relaxed space-y-2.5">
+                          <div>
+                            <strong className="text-slate-900 block mb-0.5">AI Learning Path Guidance:</strong>
+                            {app.recommendation_notes}
+                          </div>
+                          {app.learning_recommendations?.length > 0 && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
+                              {app.learning_recommendations.map((lr, lIdx) => (
+                                <div key={lIdx} className="p-2.5 rounded-lg bg-white border border-slate-200 text-[11px] space-y-1">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="font-bold text-blue-900">{lr.skill}</span>
+                                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                      lr.priority === 'High' ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-slate-100 text-slate-700'
+                                    }`}>
+                                      {lr.priority}
+                                    </span>
+                                  </div>
+                                  <div className="font-semibold text-slate-800 leading-snug">{lr.course_title}</div>
+                                  <div className="text-[10px] text-slate-500">
+                                    {lr.provider || 'Curated Track'} {lr.estimated_duration ? `• ${lr.estimated_duration}` : ''}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       )}
 

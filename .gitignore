@@ -62,6 +62,13 @@ backend/*.db
 backend/*.sqlite
 backend/*.sqlite3
 
+# --- Vector Store & FAISS Index Files ---
+vector_store/
+backend/vector_store/
+model_cache/
+backend/model_cache/
+*.faiss
+
 # --- File Uploads & Local Resumes Storage ---
 uploads/
 resumes/

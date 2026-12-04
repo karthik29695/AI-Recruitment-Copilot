@@ -11,6 +11,7 @@ from app.models.candidate_match import CandidateMatch
 from app.schemas.recruitment import JobOut, HRCandidateItem, HRStatusUpdate
 from app.api.deps import get_current_user
 from app.core.company import get_user_company, get_job_company, companies_match
+from app.services.matching_engine import rank_candidates_for_job, delete_job_cascade
 
 router = APIRouter(prefix="/hr", tags=["HR Operations"])
 
@@ -144,25 +145,30 @@ def get_hr_candidates(
         all_matches = query.filter(Job.is_demo == False).order_by(CandidateMatch.created_at.desc()).all()
         matches = [(m, c, j) for (m, c, j) in all_matches if companies_match(get_job_company(j), hr_comp)]
 
-    result = []
+    raw_items = []
     for match, cand, job in matches:
-        result.append(HRCandidateItem(
-            match_id=match.match_id,
-            candidate_id=cand.candidate_id,
-            name=cand.name,
-            email=cand.email,
-            job_id=job.job_id,
-            job_title=job.job_title,
-            department=job.department or "Engineering",
-            company=get_job_company(job),
-            match_score=match.match_score,
-            hiring_score=match.hiring_score,
-            status=match.status,
-            experience=cand.experience,
-            education=cand.education,
-            applied_at=match.created_at
-        ))
-    return result
+        raw_items.append({
+            "match_id": match.match_id,
+            "candidate_id": cand.candidate_id,
+            "name": cand.name,
+            "email": cand.email,
+            "job_id": job.job_id,
+            "job_title": job.job_title,
+            "department": job.department or "Engineering",
+            "company": get_job_company(job),
+            "match_score": match.match_score,
+            "hiring_score": match.hiring_score,
+            "skill_match_score": match.skill_match_score,
+            "experience_match_score": match.experience_match_score,
+            "semantic_similarity": match.semantic_similarity,
+            "scoring_engine": match.scoring_engine,
+            "status": match.status,
+            "experience": cand.experience,
+            "education": cand.education,
+            "applied_at": match.created_at,
+        })
+    ranked = rank_candidates_for_job(raw_items)
+    return [HRCandidateItem(**item) for item in ranked]
 
 @router.post("/candidates/{match_id}/status")
 def update_candidate_hiring_status(
@@ -196,4 +202,38 @@ def update_candidate_hiring_status(
         "message": f"Application status updated to '{match.status}'", 
         "match_id": match.match_id, 
         "new_status": match.status
+    }
+
+@router.delete("/requisitions/{job_id}")
+def delete_hr_requisition(
+    job_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Permanently delete a job requisition belonging to the HR user's organization."""
+    job = db.query(Job).filter(Job.job_id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job requisition not found")
+
+    is_demo = current_user.email.lower() == DEMO_HR_EMAIL.lower()
+    hr_comp = get_user_company(current_user)
+    job_comp = get_job_company(job)
+
+    if is_demo:
+        allowed = bool(job.is_demo or companies_match(job_comp, "Infosys"))
+    else:
+        allowed = bool(not job.is_demo and companies_match(job_comp, hr_comp))
+
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You can only remove job requisitions belonging to your organization."
+        )
+
+    title = job.job_title
+    delete_job_cascade(db, job)
+    return {
+        "status": "success",
+        "message": f"Requisition '{title}' has been permanently removed.",
+        "job_id": job_id,
     }

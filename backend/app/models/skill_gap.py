@@ -11,7 +11,9 @@ class SkillGapReport(Base):
     job_id = Column(Integer, ForeignKey("jobs.job_id"), nullable=False)
     matched_skills = Column(Text, nullable=True)        # JSON string of matching competencies
     missing_skills = Column(Text, nullable=True)        # JSON string of missing competencies
-    recommended_courses = Column(Text, nullable=True)   # Narrative & suggested courses
+    recommended_courses = Column(Text, nullable=True)   # JSON string of course titles
+    learning_plan = Column(Text, nullable=True)         # JSON string of structured learning tracks
+    recommendation_notes = Column(Text, nullable=True)  # Detailed upskilling guidance
     generated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     candidate = relationship("Candidate", backref="skill_gap_reports")

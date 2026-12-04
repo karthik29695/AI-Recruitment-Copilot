@@ -39,7 +39,16 @@ class CandidateSimpleOut(BaseModel):
     class Config:
         from_attributes = True
 
+class LearningRecommendationItem(BaseModel):
+    skill: str
+    course_title: str
+    provider: Optional[str] = None
+    priority: str = "High"
+    estimated_duration: Optional[str] = None
+    resource_type: Optional[str] = None
+
 class CandidateMatchItem(BaseModel):
+    rank: Optional[int] = None
     candidate_id: int
     name: str
     email: str
@@ -49,6 +58,10 @@ class CandidateMatchItem(BaseModel):
     key_skills: List[str] = []
     match_score: float
     hiring_score: float
+    skill_match_score: Optional[float] = None
+    experience_match_score: Optional[float] = None
+    semantic_similarity: Optional[float] = None
+    scoring_engine: Optional[str] = None
     status: str
     recommendation: str
     recommendation_badge: str
@@ -65,6 +78,10 @@ class CandidateDetailedEvaluation(BaseModel):
     job_title: str
     match_score: float
     hiring_score: float
+    skill_match_score: Optional[float] = None
+    experience_match_score: Optional[float] = None
+    semantic_similarity: Optional[float] = None
+    scoring_engine: Optional[str] = None
     status: str
     recommendation: str
     recommendation_badge: str
@@ -73,7 +90,35 @@ class CandidateDetailedEvaluation(BaseModel):
     extra_skills: List[str]
     recommendation_notes: str
     recommended_courses: List[str]
+    learning_recommendations: List[LearningRecommendationItem] = []
     questions: List[QuestionItem]
+
+class SkillGapReportOut(BaseModel):
+    candidate_id: int
+    candidate_name: str
+    job_id: int
+    job_title: str
+    match_score: float
+    hiring_score: float
+    skill_match_score: Optional[float] = None
+    experience_match_score: Optional[float] = None
+    semantic_similarity: Optional[float] = None
+    scoring_engine: Optional[str] = None
+    matched_skills: List[str] = []
+    missing_skills: List[str] = []
+    recommended_courses: List[str] = []
+    learning_recommendations: List[LearningRecommendationItem] = []
+    recommendation_notes: str = ""
+    generated_at: Optional[datetime] = None
+
+class BatchEvaluationResponse(BaseModel):
+    status: str
+    job_id: int
+    job_title: str
+    candidates_evaluated: int
+    skill_gap_reports_generated: int
+    scoring_engine: str
+    ranked_candidates: List[CandidateMatchItem] = []
 
 
 class ResumeUploadResponse(BaseModel):
@@ -128,10 +173,15 @@ class CandidateApplicationOut(BaseModel):
     status: str
     match_score: float
     hiring_score: float
+    skill_match_score: Optional[float] = None
+    experience_match_score: Optional[float] = None
+    semantic_similarity: Optional[float] = None
+    scoring_engine: Optional[str] = None
     matched_skills: List[str] = []
     missing_skills: List[str] = []
     recommendation_notes: Optional[str] = None
     recommended_courses: List[str] = []
+    learning_recommendations: List[LearningRecommendationItem] = []
     questions: List[QuestionItem] = []
 
 class ApplicationResponse(BaseModel):
@@ -141,9 +191,14 @@ class ApplicationResponse(BaseModel):
     job_title: str
     match_score: float
     hiring_score: float
+    skill_match_score: Optional[float] = None
+    experience_match_score: Optional[float] = None
+    semantic_similarity: Optional[float] = None
+    scoring_engine: Optional[str] = None
     application_status: str
 
 class HRCandidateItem(BaseModel):
+    rank: Optional[int] = None
     match_id: int
     candidate_id: int
     name: str
@@ -154,6 +209,10 @@ class HRCandidateItem(BaseModel):
     company: Optional[str] = None
     match_score: float
     hiring_score: float
+    skill_match_score: Optional[float] = None
+    experience_match_score: Optional[float] = None
+    semantic_similarity: Optional[float] = None
+    scoring_engine: Optional[str] = None
     status: str
     experience: Optional[str] = None
     education: Optional[str] = None

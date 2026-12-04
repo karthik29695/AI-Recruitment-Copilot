@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import ExpandableJobDetails from '../../components/ExpandableJobDetails';
 import { 
   getHRAnalyticsApi, 
   getHRRequisitionsApi, 
   getHRCandidatesApi, 
-  updateHRCandidateStatusApi 
+  updateHRCandidateStatusApi,
+  deleteHRRequisitionApi
 } from '../../api/hr';
 import { 
   Users, 
@@ -22,7 +24,8 @@ import {
   ChevronRight,
   ShieldCheck,
   Send,
-  AlertCircle
+  AlertCircle,
+  Trash2
 } from 'lucide-react';
 
 export default function HRDashboard() {
@@ -40,6 +43,8 @@ export default function HRDashboard() {
   const [loadingReqs, setLoadingReqs] = useState(false);
   const [reqSearch, setReqSearch] = useState('');
   const [reqDeptFilter, setReqDeptFilter] = useState('All');
+  const [confirmDeleteJobId, setConfirmDeleteJobId] = useState(null);
+  const [deletingJobId, setDeletingJobId] = useState(null);
 
   // Candidates / Approvals State
   const [candidates, setCandidates] = useState([]);
@@ -115,6 +120,27 @@ export default function HRDashboard() {
       });
     } finally {
       setUpdatingMatchId(null);
+    }
+  }
+
+  async function handleDeleteRequisition(jobId, jobTitle) {
+    setDeletingJobId(jobId);
+    setNotification(null);
+    try {
+      await deleteHRRequisitionApi(jobId);
+      setConfirmDeleteJobId(null);
+      setNotification({
+        type: 'success',
+        message: `Requisition '${jobTitle}' has been permanently removed from the database.`
+      });
+      await loadAllData();
+    } catch (err) {
+      setNotification({
+        type: 'error',
+        message: err.message || `Failed to remove requisition '${jobTitle}'.`
+      });
+    } finally {
+      setDeletingJobId(null);
     }
   }
 
@@ -424,30 +450,50 @@ export default function HRDashboard() {
                         </div>
                       </div>
 
-                      <p className="text-xs text-slate-600 line-clamp-2 mb-3">
-                        {req.job_description || 'Active organizational requisition managed by talent acquisition.'}
-                      </p>
-
-                      <div className="space-y-2">
-                        <div className="text-xs text-slate-500">
-                          Experience Requirement: <strong className="text-slate-700">{req.experience_required}</strong>
-                        </div>
-
-                        {skills.length > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            {skills.slice(0, 5).map((s, idx) => (
-                              <span key={idx} className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-medium">
-                                {s}
-                              </span>
-                            ))}
-                          </div>
-                        )}
+                      <div className="mt-1">
+                        <ExpandableJobDetails
+                          description={req.job_description || 'Active organizational requisition managed by talent acquisition.'}
+                          skills={skills}
+                          experience={req.experience_required}
+                          accent="purple"
+                        />
                       </div>
                     </div>
 
-                    <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
-                      <span>Requisition #{req.job_id}</span>
-                      <span>Created {req.created_at ? new Date(req.created_at).toLocaleDateString() : 'Recently'}</span>
+                    <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-400">
+                      <div>
+                        <span>Requisition #{req.job_id}</span>
+                        <span className="mx-1.5">•</span>
+                        <span>{req.created_at ? new Date(req.created_at).toLocaleDateString() : 'Recently'}</span>
+                      </div>
+
+                      {confirmDeleteJobId === req.job_id ? (
+                        <div className="inline-flex items-center gap-1.5 bg-rose-50 border border-rose-200 px-2 py-1 rounded-xl">
+                          <button
+                            onClick={() => handleDeleteRequisition(req.job_id, req.job_title)}
+                            disabled={deletingJobId === req.job_id}
+                            className="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-colors disabled:opacity-50"
+                          >
+                            {deletingJobId === req.job_id ? 'Removing...' : 'Confirm'}
+                          </button>
+                          <button
+                            onClick={() => setConfirmDeleteJobId(null)}
+                            disabled={deletingJobId === req.job_id}
+                            className="px-2 py-0.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-semibold"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => setConfirmDeleteJobId(req.job_id)}
+                          title="Remove job requisition"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Remove</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 );

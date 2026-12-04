@@ -221,6 +221,51 @@ SKILL_ALIAS_MAP: Dict[str, str] = {
     "jira": "Jira"
 }
 
+NON_TECH_COMPETENCIES: Dict[str, str] = {
+    "equal employment opportunity": "Equal Employment Opportunity (EEO)",
+    "eeo": "Equal Employment Opportunity (EEO)",
+    "employment equity": "Employment Equity & Compliance",
+    "human resources information systems": "HRIS",
+    "hrms": "HRIS",
+    "hris": "HRIS",
+    "sap successfactors": "SAP SuccessFactors",
+    "darwinbox": "Darwinbox HRMS",
+    "zoho recruit": "Zoho Recruit",
+    "talent acquisition": "Talent Acquisition",
+    "recruitment": "Recruitment & Selection",
+    "selection criteria": "Recruitment & Selection",
+    "outreach": "Candidate Outreach & Sourcing",
+    "cultural competency": "Diversity & Inclusion Training",
+    "inclusiveness": "Diversity & Inclusion Training",
+    "workplace inclusion": "Diversity & Inclusion Training",
+    "diversity": "Diversity & Inclusion Training",
+    "salary placement": "Compensation & Salary Analysis",
+    "salary surveys": "Compensation & Salary Analysis",
+    "compensation": "Compensation & Salary Analysis",
+    "interview questions": "Interviewing & Assessment",
+    "structured interviewing": "Interviewing & Assessment",
+    "assessment exercises": "Interviewing & Assessment",
+    "adverse-impact": "Adverse-Impact & Equity Analytics",
+    "adverse impact": "Adverse-Impact & Equity Analytics",
+    "supervise": "Team Supervision & Management",
+    "supervises": "Team Supervision & Management",
+    "team supervision": "Team Supervision & Management",
+    "training": "Training & Development",
+    "trainings": "Training & Development",
+    "laws and regulations": "Employment Law & Regulatory Compliance",
+    "federal, state and local laws": "Employment Law & Regulatory Compliance",
+    "posh": "POSH & Workplace Compliance",
+    "union contracts": "Labor & Union Relations",
+    "report writing": "Report Writing & Documentation",
+    "correspondence": "Written Communication & Reporting",
+    "presentations": "Group Presentations & Facilitation",
+    "budget": "Budget Management",
+    "project management": "Project Management",
+    "financial analysis": "Financial Analysis",
+    "accounting": "Accounting & Auditing",
+    "stakeholder": "Stakeholder Management",
+}
+
 def clean_skill_string(skill: str) -> str:
     """Normalize skill string by removing punctuation and excess whitespace."""
     cleaned = re.sub(r'[\r\n\t]+', ' ', skill)
