@@ -405,3 +405,176 @@ def delete_job_cascade(db: Session, job) -> None:
     db.delete(job)
     db.commit()
     vector_store.delete_job(job_id)
+
+
+def _safe_json_loads(data: Any, default: Any = None) -> Any:
+    if default is None:
+        default = []
+    if not data:
+        return default
+    if isinstance(data, (list, dict)):
+        return data
+    try:
+        return json.loads(data)
+    except Exception:
+        return default
+
+
+def build_candidate_dossier(db: Session, job, cand) -> Dict[str, Any]:
+    """
+    Build the complete candidate evaluation dossier from stored SQLite records
+    (Candidate, CandidateMatch, SkillGapReport, InterviewQuestion) with zero LLM API calls.
+    Falls back to local FAISS+Ontology scoring only if no persisted report exists yet.
+    """
+    from app.models.candidate_match import CandidateMatch
+    from app.models.skill_gap import SkillGapReport
+    from app.models.interview_question import InterviewQuestion
+    from app.services.question_engine import generate_interview_questions_for_role
+
+    match = (
+        db.query(CandidateMatch)
+        .filter(CandidateMatch.job_id == job.job_id, CandidateMatch.candidate_id == cand.candidate_id)
+        .first()
+    )
+    gap = (
+        db.query(SkillGapReport)
+        .filter(SkillGapReport.job_id == job.job_id, SkillGapReport.candidate_id == cand.candidate_id)
+        .first()
+    )
+
+    if match and gap:
+        matched_skills = _safe_json_loads(gap.matched_skills, [])
+        missing_skills = _safe_json_loads(gap.missing_skills, [])
+        recommended_courses = _safe_json_loads(gap.recommended_courses, [])
+        learning_plan_raw = _safe_json_loads(gap.learning_plan, [])
+        recommendation, recommendation_badge = _score_to_recommendation(
+            match.hiring_score or 0.0,
+            skill_match_score=match.skill_match_score,
+            semantic_similarity=match.semantic_similarity,
+        )
+        matched_lower = {str(s).lower() for s in matched_skills}
+        extra_skills = [s for s in parse_skills(cand.skills) if s.lower() not in matched_lower]
+        eval_res = {
+            "match_score": match.match_score,
+            "hiring_score": match.hiring_score,
+            "skill_match_score": match.skill_match_score,
+            "experience_match_score": match.experience_match_score,
+            "semantic_similarity": match.semantic_similarity,
+            "scoring_engine": match.scoring_engine,
+            "recommendation": recommendation,
+            "recommendation_badge": recommendation_badge,
+            "matched_skills": matched_skills,
+            "missing_skills": missing_skills,
+            "extra_skills": extra_skills,
+            "recommendation_notes": gap.recommendation_notes or match.evaluation_summary or "",
+            "recommended_courses": recommended_courses,
+            "learning_recommendations": learning_plan_raw,
+        }
+    else:
+        cand_profile = {
+            "name": cand.name,
+            "education": cand.education or "",
+            "experience": cand.experience or "",
+            "skills": cand.skills or "",
+            "projects": cand.projects or "",
+            "certifications": cand.certifications or "",
+        }
+        job_info = {
+            "job_title": job.job_title,
+            "department": job.department or "",
+            "required_skills": job.required_skills or "",
+            "experience_required": job.experience_required or "",
+            "job_description": job.job_description or "",
+        }
+        eval_res = evaluate_candidate_match(
+            candidate_skills_raw=cand.skills,
+            job_skills_raw=job.required_skills,
+            candidate_exp_raw=cand.experience,
+            job_exp_raw=job.experience_required,
+            candidate_profile=cand_profile,
+            job_info=job_info,
+            candidate_id=cand.candidate_id,
+            job_id=job.job_id,
+            use_vector=True,
+            use_llm=False,
+        )
+        if match:
+            match, gap = persist_match_and_skill_gap(
+                db=db,
+                candidate_id=cand.candidate_id,
+                job_id=job.job_id,
+                eval_res=eval_res,
+                default_status=match.status,
+            )
+            db.commit()
+            db.refresh(match)
+
+    saved_questions = (
+        db.query(InterviewQuestion)
+        .filter(InterviewQuestion.job_id == job.job_id, InterviewQuestion.candidate_id == cand.candidate_id)
+        .all()
+    )
+    if not saved_questions and match:
+        job_skills = parse_skills(job.required_skills)
+        generated = generate_interview_questions_for_role(
+            job_title=job.job_title,
+            required_skills=job_skills,
+            missing_skills=eval_res["missing_skills"],
+        )
+        for q in generated:
+            db.add(
+                InterviewQuestion(
+                    job_id=job.job_id,
+                    candidate_id=cand.candidate_id,
+                    question_text=q["question_text"],
+                    difficulty_level=q["difficulty_level"],
+                    category=q["category"],
+                    response_time=q["response_time"],
+                )
+            )
+        db.commit()
+        saved_questions = (
+            db.query(InterviewQuestion)
+            .filter(InterviewQuestion.job_id == job.job_id, InterviewQuestion.candidate_id == cand.candidate_id)
+            .all()
+        )
+
+    return {
+        "candidate": cand,
+        "job_id": job.job_id,
+        "job_title": job.job_title,
+        "match_score": match.match_score if match else eval_res["match_score"],
+        "hiring_score": match.hiring_score if match else eval_res["hiring_score"],
+        "skill_match_score": (
+            match.skill_match_score if (match and match.skill_match_score is not None) else eval_res.get("skill_match_score")
+        ),
+        "experience_match_score": (
+            match.experience_match_score
+            if (match and match.experience_match_score is not None)
+            else eval_res.get("experience_match_score")
+        ),
+        "semantic_similarity": (
+            match.semantic_similarity if (match and match.semantic_similarity is not None) else eval_res.get("semantic_similarity")
+        ),
+        "scoring_engine": (match.scoring_engine if match else None) or eval_res.get("scoring_engine"),
+        "status": match.status if match else "Not Applied",
+        "recommendation": eval_res["recommendation"],
+        "recommendation_badge": eval_res["recommendation_badge"],
+        "matched_skills": eval_res["matched_skills"],
+        "missing_skills": eval_res["missing_skills"],
+        "extra_skills": eval_res["extra_skills"],
+        "recommendation_notes": eval_res["recommendation_notes"],
+        "recommended_courses": eval_res["recommended_courses"],
+        "learning_recommendations": [
+            lr for lr in (eval_res.get("learning_recommendations") or []) if isinstance(lr, dict)
+        ],
+        "questions": [
+            {
+                "question_text": q.question_text,
+                "difficulty_level": q.difficulty_level,
+                "category": q.category,
+                "response_time": q.response_time,
+            }
+            for q in saved_questions
+        ],
+    }

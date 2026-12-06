@@ -8,10 +8,20 @@ from app.models.user import User
 from app.models.job import Job
 from app.models.candidate import Candidate
 from app.models.candidate_match import CandidateMatch
-from app.schemas.recruitment import JobCreate, JobOut, JDUploadResponse, HRCandidateItem, HRStatusUpdate
+from app.schemas.recruitment import (
+    JobCreate,
+    JobOut,
+    JDUploadResponse,
+    HRCandidateItem,
+    HRStatusUpdate,
+    CandidateDetailedEvaluation,
+    CandidateSimpleOut,
+    LearningRecommendationItem,
+    QuestionItem,
+)
 from app.api.deps import get_current_user
 from app.core.company import get_user_company, get_job_company, companies_match
-from app.services.matching_engine import rank_candidates_for_job, delete_job_cascade
+from app.services.matching_engine import rank_candidates_for_job, delete_job_cascade, build_candidate_dossier
 from app.services.resume_parser import extract_text_from_file
 from app.services.jd_analyzer import parse_job_description
 from app.services.vector_store import vector_store, build_job_embedding_text
@@ -366,4 +376,67 @@ async def upload_hr_jd(
         required_skills=parsed_jd["required_skills"],
         job_description=new_job.job_description,
         applicants_evaluated=0,
+    )
+
+
+def _is_job_accessible_by_admin(current_user: User, job: Job) -> bool:
+    is_demo = current_user.email.lower() == DEMO_HR_EMAIL.lower()
+    hr_comp = get_user_company(current_user)
+    job_comp = get_job_company(job)
+    if is_demo:
+        return bool(job.is_demo or companies_match(job_comp, "Infosys"))
+    return bool(not job.is_demo and companies_match(job_comp, hr_comp))
+
+
+@router.get("/jobs/{job_id}/candidates/{candidate_id}/analysis", response_model=CandidateDetailedEvaluation)
+def get_hr_candidate_analysis(
+    job_id: int,
+    candidate_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Serve the candidate's full resume dossier, skill gap report, and interview questions
+    directly from the persisted SQLite database for Admin review (zero LLM recalculation).
+    """
+    _require_admin(current_user)
+    job = db.query(Job).filter(Job.job_id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job requisition not found")
+
+    if not _is_job_accessible_by_admin(current_user, job):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You can only view candidates for requisitions belonging to your organization.",
+        )
+
+    cand = db.query(Candidate).filter(Candidate.candidate_id == candidate_id).first()
+    if not cand:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+
+    is_demo = current_user.email.lower() == DEMO_HR_EMAIL.lower()
+    if not is_demo and cand.is_demo:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+
+    dossier = build_candidate_dossier(db, job, cand)
+    return CandidateDetailedEvaluation(
+        candidate=CandidateSimpleOut.model_validate(dossier["candidate"]),
+        job_id=dossier["job_id"],
+        job_title=dossier["job_title"],
+        match_score=dossier["match_score"],
+        hiring_score=dossier["hiring_score"],
+        skill_match_score=dossier["skill_match_score"],
+        experience_match_score=dossier["experience_match_score"],
+        semantic_similarity=dossier["semantic_similarity"],
+        scoring_engine=dossier["scoring_engine"],
+        status=dossier["status"],
+        recommendation=dossier["recommendation"],
+        recommendation_badge=dossier["recommendation_badge"],
+        matched_skills=dossier["matched_skills"],
+        missing_skills=dossier["missing_skills"],
+        extra_skills=dossier["extra_skills"],
+        recommendation_notes=dossier["recommendation_notes"],
+        recommended_courses=dossier["recommended_courses"],
+        learning_recommendations=[LearningRecommendationItem(**lr) for lr in dossier["learning_recommendations"]],
+        questions=[QuestionItem(**q) for q in dossier["questions"]],
     )

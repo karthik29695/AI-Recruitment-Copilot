@@ -8,7 +8,8 @@ import {
   updateHRCandidateStatusApi,
   deleteHRRequisitionApi,
   postHRRequisitionApi,
-  uploadHRJDApi
+  uploadHRJDApi,
+  getHRCandidateAnalysisApi
 } from '../../api/hr';
 import { 
   Users, 
@@ -29,7 +30,16 @@ import {
   AlertCircle,
   Trash2,
   PlusCircle,
-  FileUp
+  FileUp,
+  FileText,
+  GraduationCap,
+  BookmarkCheck,
+  FolderGit2,
+  Github,
+  ExternalLink,
+  BookOpen,
+  HelpCircle,
+  Eye
 } from 'lucide-react';
 
 export default function HRDashboard() {
@@ -58,6 +68,12 @@ export default function HRDashboard() {
   const [reqJobFilter, setReqJobFilter] = useState('All');
   const [updatingMatchId, setUpdatingMatchId] = useState(null);
   const [notification, setNotification] = useState(null);
+
+  // Admin Candidate Dossier & Resume Modal State
+  const [dossierRow, setDossierRow] = useState(null);
+  const [dossierData, setDossierData] = useState(null);
+  const [loadingDossier, setLoadingDossier] = useState(false);
+  const [dossierError, setDossierError] = useState(null);
 
   // Admin Post Job / Upload JD Modal State
   const [showPostModal, setShowPostModal] = useState(false);
@@ -127,6 +143,7 @@ export default function HRDashboard() {
 
     try {
       await updateHRCandidateStatusApi(matchId, newStatus);
+      setDossierData(prev => (prev && dossierRow?.match_id === matchId ? { ...prev, status: newStatus } : prev));
       setNotification({
         type: 'success',
         message: `Updated status for ${candidateName} to '${newStatus}' successfully!`
@@ -139,6 +156,21 @@ export default function HRDashboard() {
       });
     } finally {
       setUpdatingMatchId(null);
+    }
+  }
+
+  async function handleOpenDossier(candRow) {
+    setDossierRow(candRow);
+    setDossierData(null);
+    setDossierError(null);
+    setLoadingDossier(true);
+    try {
+      const data = await getHRCandidateAnalysisApi(candRow.job_id, candRow.candidate_id);
+      setDossierData(data);
+    } catch (err) {
+      setDossierError(err.message || 'Failed to load candidate dossier and resume details.');
+    } finally {
+      setLoadingDossier(false);
     }
   }
 
@@ -715,7 +747,15 @@ export default function HRDashboard() {
                           </td>
 
                           <td className="py-3.5 px-4">
-                            <div className="font-bold text-slate-900 text-sm">{cand.name}</div>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenDossier(cand)}
+                              className="text-left group"
+                            >
+                              <div className="font-bold text-slate-900 group-hover:text-purple-700 text-sm transition-colors">
+                                {cand.name}
+                              </div>
+                            </button>
                             <div className="text-slate-500 text-[11px]">{cand.email}</div>
                             {cand.education && (
                               <div className="text-slate-400 text-[10px] mt-0.5 truncate max-w-xs">{cand.education}</div>
@@ -762,6 +802,14 @@ export default function HRDashboard() {
 
                           <td className="py-3.5 px-4 text-right">
                             <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                onClick={() => handleOpenDossier(cand)}
+                                title="View candidate resume, certifications, projects, and skill gap"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-purple-50 text-slate-700 hover:text-purple-700 font-semibold text-[11px] border border-slate-200 hover:border-purple-200 transition-colors"
+                              >
+                                <Eye className="w-3 h-3" />
+                                <span>Dossier</span>
+                              </button>
                               <button
                                 onClick={() => handleStatusUpdate(cand.match_id, 'Shortlisted', cand.name)}
                                 disabled={isUpdating || cand.status === 'Shortlisted'}
@@ -959,6 +1007,323 @@ export default function HRDashboard() {
                 </div>
               </form>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL: ADMIN CANDIDATE DOSSIER & RESUME VIEWER                            */}
+      {/* ========================================================================= */}
+      {dossierRow && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-purple-600" />
+                  <span>Candidate Dossier & Resume Details</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Requisition: <strong>{dossierRow.job_title}</strong> ({dossierRow.department})
+                </p>
+              </div>
+              <button
+                onClick={() => { setDossierRow(null); setDossierData(null); setDossierError(null); }}
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto space-y-5 flex-1">
+              {loadingDossier ? (
+                <div className="py-16 text-center text-xs text-slate-500">
+                  <div className="w-8 h-8 border-2 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+                  Loading stored candidate dossier from database...
+                </div>
+              ) : dossierError ? (
+                <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+                  <span>{dossierError}</span>
+                </div>
+              ) : dossierData && (
+                <>
+                  {/* Profile Header */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-3">
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4 className="text-xl font-bold text-slate-900">{dossierData.candidate.name}</h4>
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-800 border border-purple-200">
+                          {dossierData.recommendation}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {dossierData.candidate.email} • {dossierData.candidate.phone || 'Phone not provided'}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 self-start">
+                      <FileText className="w-4 h-4 text-purple-600" />
+                      <span className="text-xs font-semibold text-slate-800">
+                        {dossierData.candidate.resume_path || 'Resume.pdf'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Top Scores */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                      <span className="text-[11px] text-slate-500">Compatibility</span>
+                      <div className="text-lg font-bold text-blue-600 mt-0.5">{dossierData.match_score}%</div>
+                    </div>
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                      <span className="text-[11px] text-slate-500">Hiring Score</span>
+                      <div className="text-lg font-bold text-emerald-600 mt-0.5">{dossierData.hiring_score}/100</div>
+                    </div>
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                      <span className="text-[11px] text-slate-500">Experience</span>
+                      <div className="text-sm font-bold text-slate-800 mt-1">{dossierData.candidate.experience || 'N/A'}</div>
+                    </div>
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                      <span className="text-[11px] text-slate-500">Status</span>
+                      <div className="text-sm font-bold text-purple-700 mt-1">{dossierData.status}</div>
+                    </div>
+                  </div>
+
+                  {/* Sub-score Breakdown */}
+                  {(dossierData.skill_match_score != null || dossierData.semantic_similarity != null) && (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {dossierData.skill_match_score != null && (
+                        <div className="px-3 py-1.5 rounded-lg bg-blue-50/70 border border-blue-100 text-[11px] text-blue-900 flex items-center justify-between">
+                          <span>Skill Match</span>
+                          <strong>{dossierData.skill_match_score}%</strong>
+                        </div>
+                      )}
+                      {dossierData.experience_match_score != null && (
+                        <div className="px-3 py-1.5 rounded-lg bg-indigo-50/70 border border-indigo-100 text-[11px] text-indigo-900 flex items-center justify-between">
+                          <span>Exp Match</span>
+                          <strong>{dossierData.experience_match_score}%</strong>
+                        </div>
+                      )}
+                      {dossierData.semantic_similarity != null && (
+                        <div className="px-3 py-1.5 rounded-lg bg-emerald-50/70 border border-emerald-100 text-[11px] text-emerald-900 flex items-center justify-between">
+                          <span>Vector Fit</span>
+                          <strong>{dossierData.semantic_similarity}%</strong>
+                        </div>
+                      )}
+                      {dossierData.scoring_engine && (
+                        <div className="px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-[10px] text-slate-700 font-semibold truncate flex items-center justify-center">
+                          {dossierData.scoring_engine}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Education */}
+                  {dossierData.candidate.education && (
+                    <div className="flex items-center gap-2 text-xs text-slate-700 bg-slate-50/80 p-3 rounded-xl border border-slate-200/70">
+                      <GraduationCap className="w-4 h-4 text-indigo-600 flex-shrink-0" />
+                      <span>Education: <strong>{dossierData.candidate.education}</strong></span>
+                    </div>
+                  )}
+
+                  {/* Parsed Resume Skills */}
+                  {dossierData.candidate.skills && (
+                    <div className="bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70 space-y-2">
+                      <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                        Extracted Resume Skills
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {dossierData.candidate.skills.split(',').map((s) => s.trim()).filter(Boolean).map((skill, sIdx) => (
+                          <span key={sIdx} className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-medium text-slate-700">
+                            {skill}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Certifications */}
+                  {dossierData.candidate.certifications && (
+                    <div className="flex items-start gap-2 text-xs text-amber-900 bg-amber-50/70 p-3 rounded-xl border border-amber-200/60">
+                      <BookmarkCheck className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <strong className="block text-[11px] text-amber-950 uppercase tracking-wider mb-1">
+                          Accredited Certifications:
+                        </strong>
+                        <div className="flex flex-wrap gap-1.5">
+                          {dossierData.candidate.certifications.split(';').map((c) => c.trim()).filter(Boolean).map((cert, cIdx) => (
+                            <span key={cIdx} className="px-2 py-0.5 rounded bg-white border border-amber-300 text-amber-900 text-[11px] font-medium">
+                              {cert}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Portfolio Projects */}
+                  {dossierData.candidate.projects && (() => {
+                    let projs = [];
+                    try {
+                      const parsed = JSON.parse(dossierData.candidate.projects);
+                      projs = Array.isArray(parsed) ? parsed : [parsed];
+                    } catch {
+                      projs = dossierData.candidate.projects.split(';').map(p => ({ title: p.trim(), link: null, highlights: [] }));
+                    }
+                    projs = projs.filter(p => (typeof p === 'object' ? p?.title : p));
+                    if (projs.length === 0) return null;
+
+                    return (
+                      <div className="text-xs text-indigo-900 bg-indigo-50/60 p-3.5 rounded-xl border border-indigo-200/60 space-y-2">
+                        <div className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-950 uppercase tracking-wider">
+                          <FolderGit2 className="w-3.5 h-3.5 text-indigo-600" />
+                          <span>Key Portfolio Projects ({projs.length}):</span>
+                        </div>
+                        <div className="space-y-2">
+                          {projs.map((p, pIdx) => {
+                            const isObj = typeof p === 'object' && p !== null;
+                            const title = isObj ? p.title : p;
+                            const link = isObj ? p.link : null;
+                            const highlights = isObj ? (p.highlights || (p.description ? [p.description] : [])) : [];
+                            return (
+                              <div key={pIdx} className="bg-white/90 p-2.5 rounded-lg border border-indigo-100 text-[11px] space-y-1">
+                                <div className="flex items-start justify-between gap-2">
+                                  <span className="font-bold text-slate-900">{title}</span>
+                                  {link && (
+                                    <a
+                                      href={link.startsWith('http') ? link : `https://${link}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 text-[10px] text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2 py-0.5 rounded border border-indigo-200 font-semibold transition-colors flex-shrink-0"
+                                    >
+                                      <Github className="w-3 h-3" />
+                                      <span>Demo / Repo</span>
+                                      <ExternalLink className="w-2.5 h-2.5" />
+                                    </a>
+                                  )}
+                                </div>
+                                {highlights.length > 0 && (
+                                  <ul className="pl-4 space-y-0.5 text-slate-600 list-disc">
+                                    {highlights.slice(0, 3).map((h, hIdx) => (
+                                      <li key={hIdx} className="leading-relaxed">{h}</li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Skill Gap Analysis */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-200/70">
+                      <span className="text-xs font-bold text-emerald-900 flex items-center gap-1.5 mb-2">
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        Matched Required Skills ({dossierData.matched_skills.length})
+                      </span>
+                      {dossierData.matched_skills.length === 0 ? (
+                        <p className="text-xs text-slate-400 italic">No direct required skill matches.</p>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5">
+                          {dossierData.matched_skills.map((skill, sIdx) => (
+                            <span key={sIdx} className="px-2 py-0.5 bg-white border border-emerald-300 text-emerald-800 rounded text-[11px] font-semibold">
+                              {skill}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-rose-50/50 border border-rose-200/70">
+                      <span className="text-xs font-bold text-rose-900 flex items-center gap-1.5 mb-2">
+                        <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
+                        Missing Competencies ({dossierData.missing_skills.length})
+                      </span>
+                      {dossierData.missing_skills.length === 0 ? (
+                        <p className="text-xs text-emerald-700 font-semibold">100% Skill Coverage! No gaps identified.</p>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5">
+                          {dossierData.missing_skills.map((skill, sIdx) => (
+                            <span key={sIdx} className="px-2 py-0.5 bg-white border border-rose-300 text-rose-800 rounded text-[11px] font-semibold">
+                              {skill}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Upskilling Notes */}
+                  {dossierData.recommendation_notes && (
+                    <div className="bg-blue-50/60 p-3.5 rounded-xl border border-blue-100 space-y-2">
+                      <div className="flex items-center gap-2 text-xs font-bold text-blue-900">
+                        <BookOpen className="w-4 h-4 text-blue-600" />
+                        <span>Evaluation Summary & Upskilling Notes</span>
+                      </div>
+                      <p className="text-xs text-slate-700 leading-relaxed">{dossierData.recommendation_notes}</p>
+                    </div>
+                  )}
+
+                  {/* Stored Interview Prep Questions */}
+                  {dossierData.questions?.length > 0 && (
+                    <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
+                      <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
+                        <HelpCircle className="w-4 h-4 text-purple-600" />
+                        <span>Role-Specific Interview Questions ({dossierData.questions.length})</span>
+                      </div>
+                      <div className="space-y-2">
+                        {dossierData.questions.map((q, qIdx) => (
+                          <div key={qIdx} className="bg-white p-2.5 rounded-lg border border-slate-200 text-xs space-y-1">
+                            <div className="flex items-center gap-2 text-[10px] font-bold">
+                              <span className="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">{q.category}</span>
+                              <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{q.difficulty_level}</span>
+                              <span className="text-slate-400 font-normal ml-auto">{q.response_time}</span>
+                            </div>
+                            <p className="text-slate-800 leading-relaxed">{q.question_text}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
+            <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() => handleStatusUpdate(dossierRow.match_id, 'Shortlisted', dossierRow.name)}
+                  disabled={updatingMatchId === dossierRow.match_id || (dossierData?.status || dossierRow.status) === 'Shortlisted'}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs disabled:opacity-40 transition-colors"
+                >
+                  Shortlist
+                </button>
+                <button
+                  onClick={() => handleStatusUpdate(dossierRow.match_id, 'Offer Extended', dossierRow.name)}
+                  disabled={updatingMatchId === dossierRow.match_id || (dossierData?.status || dossierRow.status) === 'Offer Extended'}
+                  className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs disabled:opacity-40 transition-colors"
+                >
+                  Extend Offer
+                </button>
+                <button
+                  onClick={() => handleStatusUpdate(dossierRow.match_id, 'Rejected', dossierRow.name)}
+                  disabled={updatingMatchId === dossierRow.match_id || (dossierData?.status || dossierRow.status) === 'Rejected'}
+                  className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs disabled:opacity-40 transition-colors"
+                >
+                  Reject
+                </button>
+              </div>
+              <button
+                onClick={() => { setDossierRow(null); setDossierData(null); setDossierError(null); }}
+                className="px-4 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-xs transition-colors"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

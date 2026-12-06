@@ -55,3 +55,9 @@ export async function uploadHRJDApi(payload) {
     body: formData,
   });
 }
+
+export async function getHRCandidateAnalysisApi(jobId, candidateId) {
+  return await apiRequest(`/hr/jobs/${jobId}/candidates/${candidateId}/analysis`, {
+    method: 'GET',
+  });
+}

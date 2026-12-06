@@ -30,7 +30,7 @@ from app.services.matching_engine import (
     rank_candidates_for_job,
     persist_match_and_skill_gap,
     delete_job_cascade,
-    _score_to_recommendation,
+    build_candidate_dossier,
 )
 from app.services.vector_store import (
     vector_store,
@@ -352,136 +352,27 @@ def get_candidate_analysis(
     if not is_demo_recruiter(user) and cand.is_demo:
         raise HTTPException(status_code=404, detail="Candidate not found or access restricted")
 
-    match = db.query(CandidateMatch).filter(
-        CandidateMatch.job_id == job_id,
-        CandidateMatch.candidate_id == candidate_id
-    ).first()
-    gap = db.query(SkillGapReport).filter(
-        SkillGapReport.job_id == job_id,
-        SkillGapReport.candidate_id == candidate_id
-    ).first()
-
-    # Serve saved DB dossier & skill gap directly without burning LLM tokens on page reload.
-    # Gemini/Azure LLM runs only on candidate apply, explicit AI Re-Rank, or JD upload.
-    if match and gap:
-        matched_skills = _safe_json_loads(gap.matched_skills, [])
-        missing_skills = _safe_json_loads(gap.missing_skills, [])
-        recommended_courses = _safe_json_loads(gap.recommended_courses, [])
-        learning_plan_raw = _safe_json_loads(gap.learning_plan, [])
-        recommendation, recommendation_badge = _score_to_recommendation(
-            match.hiring_score or 0.0,
-            skill_match_score=match.skill_match_score,
-            semantic_similarity=match.semantic_similarity,
-        )
-        matched_lower = {str(s).lower() for s in matched_skills}
-        extra_skills = [s for s in parse_skills(cand.skills) if s.lower() not in matched_lower]
-        eval_res = {
-            "match_score": match.match_score,
-            "hiring_score": match.hiring_score,
-            "skill_match_score": match.skill_match_score,
-            "experience_match_score": match.experience_match_score,
-            "semantic_similarity": match.semantic_similarity,
-            "scoring_engine": match.scoring_engine,
-            "recommendation": recommendation,
-            "recommendation_badge": recommendation_badge,
-            "matched_skills": matched_skills,
-            "missing_skills": missing_skills,
-            "extra_skills": extra_skills,
-            "recommendation_notes": gap.recommendation_notes or match.evaluation_summary or "",
-            "recommended_courses": recommended_courses,
-            "learning_recommendations": learning_plan_raw,
-        }
-    else:
-        eval_res = evaluate_candidate_match(
-            candidate_skills_raw=cand.skills,
-            job_skills_raw=job.required_skills,
-            candidate_exp_raw=cand.experience,
-            job_exp_raw=job.experience_required,
-            candidate_profile=_candidate_to_profile_dict(cand),
-            job_info=_job_to_info_dict(job),
-            candidate_id=cand.candidate_id,
-            job_id=job.job_id,
-            use_vector=True,
-            use_llm=False,
-        )
-
-        # Only persist/update CandidateMatch & SkillGapReport when candidate already applied/matched
-        if match:
-            match, gap = persist_match_and_skill_gap(
-                db=db,
-                candidate_id=cand.candidate_id,
-                job_id=job.job_id,
-                eval_res=eval_res,
-                default_status=match.status,
-            )
-            db.commit()
-            db.refresh(match)
-
-    # Fetch existing interview questions; only generate & persist if candidate has applied/matched
-    saved_questions = db.query(InterviewQuestion).filter(
-        InterviewQuestion.job_id == job_id,
-        InterviewQuestion.candidate_id == candidate_id
-    ).all()
-
-    if not saved_questions and match:
-        job_skills = parse_skills(job.required_skills)
-        generated = generate_interview_questions_for_role(
-            job_title=job.job_title,
-            required_skills=job_skills,
-            missing_skills=eval_res["missing_skills"]
-        )
-        for q in generated:
-            iq = InterviewQuestion(
-                job_id=job.job_id,
-                candidate_id=cand.candidate_id,
-                question_text=q["question_text"],
-                difficulty_level=q["difficulty_level"],
-                category=q["category"],
-                response_time=q["response_time"]
-            )
-            db.add(iq)
-        db.commit()
-        saved_questions = db.query(InterviewQuestion).filter(
-            InterviewQuestion.job_id == job_id,
-            InterviewQuestion.candidate_id == candidate_id
-        ).all()
-
-    question_items = [
-        QuestionItem(
-            question_text=q.question_text,
-            difficulty_level=q.difficulty_level,
-            category=q.category,
-            response_time=q.response_time
-        )
-        for q in saved_questions
-    ]
-
-    learning_recs = [
-        LearningRecommendationItem(**lr)
-        for lr in (eval_res.get("learning_recommendations") or [])
-        if isinstance(lr, dict)
-    ]
-
+    dossier = build_candidate_dossier(db, job, cand)
     return CandidateDetailedEvaluation(
-        candidate=CandidateSimpleOut.model_validate(cand),
-        job_id=job.job_id,
-        job_title=job.job_title,
-        match_score=match.match_score if match else eval_res["match_score"],
-        hiring_score=match.hiring_score if match else eval_res["hiring_score"],
-        skill_match_score=match.skill_match_score if (match and match.skill_match_score is not None) else eval_res.get("skill_match_score"),
-        experience_match_score=match.experience_match_score if (match and match.experience_match_score is not None) else eval_res.get("experience_match_score"),
-        semantic_similarity=match.semantic_similarity if (match and match.semantic_similarity is not None) else eval_res.get("semantic_similarity"),
-        scoring_engine=(match.scoring_engine if match else None) or eval_res.get("scoring_engine"),
-        status=match.status if match else "Not Applied",
-        recommendation=eval_res["recommendation"],
-        recommendation_badge=eval_res["recommendation_badge"],
-        matched_skills=eval_res["matched_skills"],
-        missing_skills=eval_res["missing_skills"],
-        extra_skills=eval_res["extra_skills"],
-        recommendation_notes=eval_res["recommendation_notes"],
-        recommended_courses=eval_res["recommended_courses"],
-        learning_recommendations=learning_recs,
-        questions=question_items
+        candidate=CandidateSimpleOut.model_validate(dossier["candidate"]),
+        job_id=dossier["job_id"],
+        job_title=dossier["job_title"],
+        match_score=dossier["match_score"],
+        hiring_score=dossier["hiring_score"],
+        skill_match_score=dossier["skill_match_score"],
+        experience_match_score=dossier["experience_match_score"],
+        semantic_similarity=dossier["semantic_similarity"],
+        scoring_engine=dossier["scoring_engine"],
+        status=dossier["status"],
+        recommendation=dossier["recommendation"],
+        recommendation_badge=dossier["recommendation_badge"],
+        matched_skills=dossier["matched_skills"],
+        missing_skills=dossier["missing_skills"],
+        extra_skills=dossier["extra_skills"],
+        recommendation_notes=dossier["recommendation_notes"],
+        recommended_courses=dossier["recommended_courses"],
+        learning_recommendations=[LearningRecommendationItem(**lr) for lr in dossier["learning_recommendations"]],
+        questions=[QuestionItem(**q) for q in dossier["questions"]],
     )
 
 @router.post("/jobs/{job_id}/evaluate", response_model=BatchEvaluationResponse)
