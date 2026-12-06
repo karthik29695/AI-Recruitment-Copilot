@@ -1,18 +1,25 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { 
-  ShieldCheck, 
-  Briefcase, 
-  UserCheck, 
-  Lock, 
-  Mail, 
-  User as UserIcon, 
-  Building, 
-  Phone, 
-  ArrowRight, 
-  CheckCircle2, 
+import BrandMark from '../components/BrandMark';
+import {
+  ShieldCheck,
+  Briefcase,
+  UserCheck,
+  Lock,
+  Mail,
+  User as UserIcon,
+  Building,
+  Phone,
+  ArrowRight,
+  CheckCircle2,
   AlertCircle,
-  KeyRound
+  KeyRound,
+  FileText,
+  Cpu,
+  GitCompare,
+  ListChecks,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 
 const ROLES = [
@@ -20,10 +27,8 @@ const ROLES = [
     id: 'admin',
     title: 'Admin',
     subtitle: 'Job posting, candidate ranking & approvals',
+    contextText: 'Manage organizational requisitions, evaluate rankings, and issue hiring approvals.',
     icon: ShieldCheck,
-    badgeColor: 'bg-purple-100 text-purple-800 border-purple-200',
-    activeTabBg: 'bg-purple-600 text-white',
-    accentBorder: 'border-purple-500',
     demoEmail: 'hr@infosys.com',
     demoName: 'Deepika Sharma',
   },
@@ -31,10 +36,8 @@ const ROLES = [
     id: 'recruiter',
     title: 'Talent Recruiter',
     subtitle: 'Resume parsing, matching & ranking',
+    contextText: 'Parse resumes, manage active requisitions, and review AI-scored candidate dossiers.',
     icon: Briefcase,
-    badgeColor: 'bg-blue-100 text-blue-800 border-blue-200',
-    activeTabBg: 'bg-blue-600 text-white',
-    accentBorder: 'border-blue-500',
     demoEmail: 'recruiter@infosys.com',
     demoName: 'Arun Kumar',
   },
@@ -42,21 +45,46 @@ const ROLES = [
     id: 'candidate',
     title: 'Job Candidate',
     subtitle: 'Application profiling & AI simulation',
+    contextText: 'Upload your resume, verify extracted skills, and apply to open requisitions.',
     icon: UserCheck,
-    badgeColor: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-    activeTabBg: 'bg-emerald-600 text-white',
-    accentBorder: 'border-emerald-500',
     demoEmail: 'candidate@gmail.com',
     demoName: 'Sarah Johnson',
   },
 ];
 
+const WORKFLOW_STEPS = [
+  {
+    step: '01',
+    title: 'Resume uploaded',
+    detail: 'Structured PDF & DOCX ingestion',
+    icon: FileText,
+  },
+  {
+    step: '02',
+    title: 'AI analysis',
+    detail: 'Skill ontology normalization & profiling',
+    icon: Cpu,
+  },
+  {
+    step: '03',
+    title: 'Candidate matching',
+    detail: 'Semantic vector & competency scoring',
+    icon: GitCompare,
+  },
+  {
+    step: '04',
+    title: 'Shortlisting',
+    detail: 'Ranked dossiers & tailored interview prep',
+    icon: ListChecks,
+  },
+];
+
 export default function AuthPage() {
   const { login, register } = useAuth();
-  
+
   const [selectedRole, setSelectedRole] = useState('recruiter');
   const [mode, setMode] = useState('login'); // 'login' or 'signup'
-  
+
   // Form State - strictly empty by default
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -64,18 +92,20 @@ export default function AuthPage() {
   const [organization, setOrganization] = useState('');
   const [phone, setPhone] = useState('');
   const [passwordFocused, setPasswordFocused] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
 
-  const activeRoleConfig = ROLES.find(r => r.id === selectedRole) || ROLES[1];
+  const activeRoleConfig = ROLES.find((r) => r.id === selectedRole) || ROLES[1];
 
   const handleRoleSelect = (roleId) => {
     setSelectedRole(roleId);
     setEmail('');
     setPassword('');
     setPasswordFocused(false);
+    setShowPassword(false);
     setError(null);
     setSuccessMsg(null);
   };
@@ -127,134 +157,246 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex flex-col justify-center items-center py-10 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-4xl w-full">
-        
-        {/* Header Title */}
-        <div className="text-center mb-8">
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-            Role-Based Access Portal
-          </h1>
-          <p className="mt-2 text-sm sm:text-base text-slate-600 max-w-xl mx-auto">
-            Select your role to access the dedicated copilot interface: HR management, recruiter screening, or candidate self-service.
-          </p>
+    <div className="min-h-screen flex flex-col lg:flex-row bg-white">
+      {/* Left Brand & Workflow Panel (~42% width on desktop) */}
+      <section className="lg:w-[42%] bg-[#111827] text-white px-6 py-8 sm:px-10 lg:px-12 lg:py-12 flex flex-col justify-between relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
+        {/* Subtle structural grid lines */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.06]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)',
+            backgroundSize: '48px 48px',
+          }}
+        />
+
+        <div className="relative z-10 space-y-10">
+          {/* Logo & Product Name */}
+          <BrandMark dark />
+
+          {/* Headline & Supporting Text */}
+          <div className="space-y-3 max-w-md">
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-blue-400">
+              Enterprise Talent Intelligence
+            </p>
+            <h1 className="text-[26px] sm:text-[30px] font-semibold tracking-tight leading-[1.2] text-white">
+              Better hiring starts with better intelligence.
+            </h1>
+            <p className="text-[13px] sm:text-[14px] text-slate-400 leading-relaxed">
+              Unify resume parsing, competency gap analysis, semantic candidate ranking, and hiring approvals in a single structured workspace.
+            </p>
+          </div>
         </div>
 
-        {/* 3-Role Selection Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-          {ROLES.map((role) => {
-            const Icon = role.icon;
-            const isSelected = selectedRole === role.id;
-            return (
-              <button
-                key={role.id}
-                type="button"
-                onClick={() => handleRoleSelect(role.id)}
-                className={`flex flex-col text-left p-4 rounded-xl border transition-all duration-200 ${
-                  isSelected
-                    ? `bg-white ${role.accentBorder} shadow-lg ring-2 ring-blue-500/20 border-2`
-                    : 'bg-white/80 border-slate-200 hover:border-slate-300 hover:bg-white shadow-sm'
-                }`}
-              >
-                <div className="flex items-center justify-between w-full mb-3">
-                  <div className={`p-2.5 rounded-lg ${isSelected ? role.badgeColor : 'bg-slate-100 text-slate-600'}`}>
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  {isSelected && (
-                    <span className="flex h-2.5 w-2.5 rounded-full bg-blue-600 ring-4 ring-blue-100" />
-                  )}
-                </div>
-                <h3 className="font-bold text-slate-900 text-base">{role.title}</h3>
-                <p className="text-xs text-slate-500 mt-1 line-clamp-2">{role.subtitle}</p>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Main Auth Card */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden max-w-xl mx-auto">
-          {/* Card Top Banner with Active Role */}
-          <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-white/10 text-white">
-                <activeRoleConfig.icon className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="text-base font-bold leading-tight">
-                  {activeRoleConfig.title} {mode === 'login' ? 'Sign In' : 'Sign Up'}
-                </h2>
-                <p className="text-xs text-slate-400">
-                  {selectedRole === 'admin' && 'Admin job controls, candidate rankings & hiring decisions'}
-                  {selectedRole === 'recruiter' && 'Resume parsing, candidate scoring & job matching'}
-                  {selectedRole === 'candidate' && 'Applicant profile, skill verification & mock test'}
-                </p>
-              </div>
+        {/* Minimal Recruitment Workflow Visualization */}
+        <div className="relative z-10 mt-10 lg:mt-12">
+          <div className="rounded-[12px] border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
+            <div className="flex items-center justify-between pb-3 mb-3.5 border-b border-slate-800">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Screening Pipeline
+              </span>
+              <span className="text-[11px] font-medium text-blue-400">
+                End-to-end intelligence
+              </span>
             </div>
 
-            {/* Mode Switcher Pills */}
-            <div className="flex items-center bg-slate-800 p-1 rounded-lg border border-slate-700">
-              <button
-                type="button"
-                onClick={() => { setMode('login'); setEmail(''); setPassword(''); setError(null); }}
-                className={`px-3 py-1 text-xs font-semibold rounded-md transition-all ${
-                  mode === 'login' ? 'bg-blue-600 text-white shadow' : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                Sign In
-              </button>
-              <button
-                type="button"
-                onClick={() => { setMode('signup'); setEmail(''); setPassword(''); setError(null); }}
-                className={`px-3 py-1 text-xs font-semibold rounded-md transition-all ${
-                  mode === 'signup' ? 'bg-blue-600 text-white shadow' : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                Sign Up
-              </button>
+            <div className="space-y-3">
+              {WORKFLOW_STEPS.map((item, idx) => {
+                const StepIcon = item.icon;
+                const isLast = idx === WORKFLOW_STEPS.length - 1;
+                return (
+                  <div key={item.step} className="relative flex items-start gap-3">
+                    {!isLast && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-[15px] top-8 bottom-[-12px] w-px bg-slate-800"
+                      />
+                    )}
+                    <div className="w-8 h-8 rounded-[8px] bg-slate-800/90 border border-slate-700/80 flex items-center justify-center flex-shrink-0 text-blue-400">
+                      <StepIcon className="w-4 h-4" strokeWidth={1.75} />
+                    </div>
+                    <div className="min-w-0 flex-1 pt-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-mono text-slate-500">
+                          {item.step}
+                        </span>
+                        <span className="text-[13px] font-medium text-slate-100">
+                          {item.title}
+                        </span>
+                      </div>
+                      <p className="text-[12px] text-slate-400 mt-0.5">
+                        {item.detail}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Right Authentication Form Panel (~58% width on desktop) */}
+      <section className="lg:w-[58%] bg-[#F8FAFC] flex items-center justify-center px-5 py-10 sm:px-10 lg:px-14">
+        <div className="w-full max-w-[440px] space-y-6">
+          {/* Welcome Header */}
+          <div className="space-y-1.5">
+            <h2 className="text-[24px] sm:text-[26px] font-semibold text-[#111827] tracking-tight">
+              {mode === 'login' ? 'Sign in to your workspace' : 'Create your account'}
+            </h2>
+            <p className="text-[13px] text-[#64748B] leading-relaxed">
+              {activeRoleConfig.contextText}
+            </p>
+          </div>
+
+          {/* Segmented Role Selector */}
+          <div className="space-y-2">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+              Workspace Role
+            </label>
+            <div
+              className="grid grid-cols-3 gap-1.5 p-1 bg-[#F1F5F9] border border-[#E2E8F0] rounded-[10px]"
+              role="tablist"
+              aria-label="Select Role"
+            >
+              {ROLES.map((role) => {
+                const Icon = role.icon;
+                const isSelected = selectedRole === role.id;
+                return (
+                  <button
+                    key={role.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => handleRoleSelect(role.id)}
+                    className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-[8px] text-[12px] font-medium transition-all ${
+                      isSelected
+                        ? 'bg-white text-[#111827] border border-[#E2E8F0] shadow-xs'
+                        : 'text-[#64748B] hover:text-[#111827] border border-transparent'
+                    }`}
+                  >
+                    <Icon
+                      className={`w-3.5 h-3.5 flex-shrink-0 ${
+                        isSelected ? 'text-[#2563EB]' : 'text-[#94A3B8]'
+                      }`}
+                      strokeWidth={1.75}
+                    />
+                    <span className="truncate">{role.title}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <div className="p-6 sm:p-8">
+          {/* Auth Form Surface */}
+          <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-6 space-y-5">
+            {/* Sign In / Sign Up Mode Tabs */}
+            <div className="flex items-center border-b border-[#E2E8F0] -mx-6 px-6 pb-3.5 justify-between">
+              <div className="flex items-center gap-2">
+                <activeRoleConfig.icon
+                  className="w-4 h-4 text-[#2563EB]"
+                  strokeWidth={1.75}
+                />
+                <span className="text-[13px] font-semibold text-[#111827]">
+                  {activeRoleConfig.title}{' '}
+                  {mode === 'login' ? 'Sign In' : 'Registration'}
+                </span>
+              </div>
+
+              <div className="inline-flex items-center bg-[#F1F5F9] p-0.5 rounded-[8px] border border-[#E2E8F0]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('login');
+                    setEmail('');
+                    setPassword('');
+                    setError(null);
+                  }}
+                  className={`px-2.5 py-1 text-[12px] font-medium rounded-[6px] transition-colors ${
+                    mode === 'login'
+                      ? 'bg-white text-[#111827] shadow-xs'
+                      : 'text-[#64748B] hover:text-[#111827]'
+                  }`}
+                >
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('signup');
+                    setEmail('');
+                    setPassword('');
+                    setError(null);
+                  }}
+                  className={`px-2.5 py-1 text-[12px] font-medium rounded-[6px] transition-colors ${
+                    mode === 'signup'
+                      ? 'bg-white text-[#111827] shadow-xs'
+                      : 'text-[#64748B] hover:text-[#111827]'
+                  }`}
+                >
+                  Sign Up
+                </button>
+              </div>
+            </div>
+
             {/* Feedback Alerts */}
             {error && (
-              <div className="mb-5 p-3.5 rounded-lg bg-red-50 border border-red-200 text-red-700 flex items-start gap-2.5 text-xs sm:text-sm">
-                <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0 text-red-500" />
+              <div className="p-3 rounded-[8px] bg-red-50 border border-red-200 text-[#DC2626] flex items-start gap-2 text-[12px]">
+                <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
                 <span>{error}</span>
               </div>
             )}
 
             {successMsg && (
-              <div className="mb-5 p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-start gap-2.5 text-xs sm:text-sm">
-                <CheckCircle2 className="w-4 h-4 mt-0.5 flex-shrink-0 text-emerald-500" />
+              <div className="p-3 rounded-[8px] bg-emerald-50 border border-emerald-200 text-[#059669] flex items-start gap-2 text-[12px]">
+                <CheckCircle2 className="w-4 h-4 mt-0.5 flex-shrink-0" />
                 <span>{successMsg}</span>
               </div>
             )}
 
-            {/* Form */}
-            <form 
+            <form
               key={`${selectedRole}-${mode}`}
-              onSubmit={handleSubmit} 
-              autoComplete="off" 
+              onSubmit={handleSubmit}
+              autoComplete="off"
               className="space-y-4"
             >
-              {/* Offscreen dummy inputs to catch and satisfy aggressive browser/Chrome autofill */}
-              <div 
-                aria-hidden="true" 
-                style={{ position: 'absolute', top: '-9999px', left: '-9999px', width: '1px', height: '1px', opacity: 0, pointerEvents: 'none' }}
+              {/* Offscreen dummy inputs to catch aggressive browser autofill */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  top: '-9999px',
+                  left: '-9999px',
+                  width: '1px',
+                  height: '1px',
+                  opacity: 0,
+                  pointerEvents: 'none',
+                }}
               >
-                <input type="text" name="fake_username_remember" tabIndex={-1} autoComplete="off" />
-                <input type="password" name="fake_password_remember" tabIndex={-1} autoComplete="off" />
+                <input
+                  type="text"
+                  name="fake_username_remember"
+                  tabIndex={-1}
+                  autoComplete="off"
+                />
+                <input
+                  type="password"
+                  name="fake_password_remember"
+                  tabIndex={-1}
+                  autoComplete="off"
+                />
               </div>
-              
+
               {/* Full Name (Sign Up only) */}
               {mode === 'signup' && (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Full Name <span className="text-red-500">*</span>
+                  <label className="rc-label">
+                    Full Name <span className="text-[#DC2626]">*</span>
                   </label>
                   <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                      <UserIcon className="w-4 h-4" />
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#94A3B8]">
+                      <UserIcon className="w-4 h-4" strokeWidth={1.75} />
                     </div>
                     <input
                       type="text"
@@ -262,8 +404,12 @@ export default function AuthPage() {
                       autoComplete="name"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      placeholder={selectedRole === 'candidate' ? 'Sarah Johnson' : 'Arun Kumar'}
-                      className="block w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors"
+                      placeholder={
+                        selectedRole === 'candidate'
+                          ? 'Sarah Johnson'
+                          : 'Arun Kumar'
+                      }
+                      className="rc-input pl-9"
                     />
                   </div>
                 </div>
@@ -271,12 +417,12 @@ export default function AuthPage() {
 
               {/* Email Address */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Email Address <span className="text-red-500">*</span>
+                <label className="rc-label">
+                  Email Address <span className="text-[#DC2626]">*</span>
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                    <Mail className="w-4 h-4" />
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#94A3B8]">
+                    <Mail className="w-4 h-4" strokeWidth={1.75} />
                   </div>
                   <input
                     type="email"
@@ -289,22 +435,28 @@ export default function AuthPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="user@domain.com"
-                    className="block w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors"
+                    className="rc-input pl-9"
                   />
                 </div>
               </div>
 
               {/* Password */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Password <span className="text-red-500">*</span>
+                <label className="rc-label">
+                  Password <span className="text-[#DC2626]">*</span>
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                    <Lock className="w-4 h-4" />
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#94A3B8]">
+                    <Lock className="w-4 h-4" strokeWidth={1.75} />
                   </div>
                   <input
-                    type={passwordFocused || password ? "password" : "text"}
+                    type={
+                      showPassword
+                        ? 'text'
+                        : passwordFocused || password
+                        ? 'password'
+                        : 'text'
+                    }
                     name={`auth_user_password_${selectedRole}`}
                     id={`auth_user_password_${selectedRole}`}
                     required
@@ -318,8 +470,21 @@ export default function AuthPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="block w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors"
+                    className="rc-input pl-9 pr-9"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    tabIndex={-1}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-[#94A3B8] hover:text-[#64748B]"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="w-4 h-4" strokeWidth={1.75} />
+                    ) : (
+                      <Eye className="w-4 h-4" strokeWidth={1.75} />
+                    )}
+                  </button>
                 </div>
               </div>
 
@@ -327,51 +492,59 @@ export default function AuthPage() {
               {mode === 'signup' && (
                 <>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      {selectedRole === 'candidate' ? 'University / College / Previous Employer' : 'Company & Department'}
-                      {selectedRole !== 'candidate' && <span className="text-red-500"> *</span>}
+                    <label className="rc-label">
+                      {selectedRole === 'candidate'
+                        ? 'University / College / Previous Employer'
+                        : 'Company & Department'}
+                      {selectedRole !== 'candidate' && (
+                        <span className="text-[#DC2626]"> *</span>
+                      )}
                     </label>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                        <Building className="w-4 h-4" />
+                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#94A3B8]">
+                        <Building className="w-4 h-4" strokeWidth={1.75} />
                       </div>
                       <input
                         type="text"
                         required={selectedRole !== 'candidate'}
                         value={organization}
                         onChange={(e) => setOrganization(e.target.value)}
-                        placeholder={selectedRole === 'candidate' ? 'IIT Madras / Infosys' : 'e.g. CMR, Infosys, Google'}
-                        className="block w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors"
+                        placeholder={
+                          selectedRole === 'candidate'
+                            ? 'IIT Madras / Infosys'
+                            : 'e.g. CMR, Infosys, Google'
+                        }
+                        className="rc-input pl-9"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      Phone Number (Optional)
+                    <label className="rc-label">
+                      Phone Number <span className="text-[#94A3B8] font-normal">(Optional)</span>
                     </label>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                        <Phone className="w-4 h-4" />
+                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#94A3B8]">
+                        <Phone className="w-4 h-4" strokeWidth={1.75} />
                       </div>
                       <input
                         type="tel"
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="+91 98765 43210"
-                        className="block w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors"
+                        className="rc-input pl-9"
                       />
                     </div>
                   </div>
                 </>
               )}
 
-              {/* Action Button */}
-              <div className="pt-2">
+              {/* Primary Action */}
+              <div className="pt-1">
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50 transition-colors shadow-md shadow-blue-500/20"
+                  className="rc-btn-primary w-full h-10 text-[13px] font-semibold"
                 >
                   {loading ? (
                     <span className="inline-flex items-center gap-2">
@@ -381,7 +554,9 @@ export default function AuthPage() {
                   ) : (
                     <>
                       <span>
-                        {mode === 'login' ? `Sign In as ${activeRoleConfig.title}` : `Create ${activeRoleConfig.title} Account`}
+                        {mode === 'login'
+                          ? `Sign In as ${activeRoleConfig.title}`
+                          : `Create ${activeRoleConfig.title} Account`}
                       </span>
                       <ArrowRight className="w-4 h-4" />
                     </>
@@ -389,35 +564,50 @@ export default function AuthPage() {
                 </button>
               </div>
             </form>
+          </div>
 
-            {/* Quick Demo Fill Buttons (For Quick Evaluation & Review) */}
-            <div className="mt-6 pt-5 border-t border-slate-200">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 mb-2.5">
-                <KeyRound className="w-3.5 h-3.5 text-blue-600" />
-                Quick 1-Click Demo Logins:
+          {/* Quick Demo Logins */}
+          <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#111827]">
+                <KeyRound className="w-3.5 h-3.5 text-[#2563EB]" strokeWidth={1.75} />
+                <span>Quick Demo Access</span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {ROLES.map((role) => (
+              <span className="text-[11px] text-[#64748B]">
+                Password:{' '}
+                <code className="px-1.5 py-0.5 rounded bg-[#F1F5F9] border border-[#E2E8F0] text-[#111827] font-mono text-[11px]">
+                  Password123!
+                </code>
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {ROLES.map((role) => {
+                const isSelected = selectedRole === role.id;
+                return (
                   <button
                     key={role.id}
                     type="button"
                     onClick={() => handleDemoFill(role)}
-                    className="p-2 text-left rounded-lg border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 transition-colors text-[11px]"
+                    className={`p-2.5 text-left rounded-[8px] border transition-colors ${
+                      isSelected
+                        ? 'border-blue-300 bg-[#EFF6FF]/60'
+                        : 'border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#CBD5E1] hover:bg-white'
+                    }`}
                   >
-                    <div className="font-semibold text-slate-800">{role.title}</div>
-                    <div className="text-slate-500 truncate">{role.demoEmail}</div>
+                    <div className="text-[12px] font-semibold text-[#111827]">
+                      {role.title}
+                    </div>
+                    <div className="text-[11px] text-[#64748B] truncate mt-0.5">
+                      {role.demoEmail}
+                    </div>
                   </button>
-                ))}
-              </div>
-              <p className="text-[11px] text-slate-400 mt-2 text-center">
-                Pre-seeded test password: <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-600 font-mono">Password123!</code>
-              </p>
+                );
+              })}
             </div>
-
           </div>
         </div>
-
-      </div>
+      </section>
     </div>
   );
 }

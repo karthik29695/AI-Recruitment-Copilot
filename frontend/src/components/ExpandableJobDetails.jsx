@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, Clock } from 'lucide-react';
 
 /**
- * Reusable expandable Job Description & Skills block used across Recruiter, Candidate, and HR portals.
+ * Reusable expandable Job Description & Skills block used across Recruiter, Candidate, and Admin portals.
  */
 export default function ExpandableJobDetails({
   description,
@@ -19,13 +19,9 @@ export default function ExpandableJobDetails({
   const hasExtraSkills = skills.length > 5;
   const canExpand = hasLongDesc || hasExtraSkills;
 
-  const btnColors = {
-    blue: dark
-      ? 'text-blue-300 hover:text-blue-200'
-      : 'text-blue-600 hover:text-blue-800',
-    emerald: 'text-emerald-700 hover:text-emerald-900',
-    purple: 'text-purple-700 hover:text-purple-900',
-  }[accent] || 'text-blue-600 hover:text-blue-800';
+  const btnColors = dark
+    ? 'text-blue-300 hover:text-blue-200'
+    : 'text-[#2563EB] hover:text-[#1D4ED8]';
 
   const visibleSkills = expanded ? skills : skills.slice(0, 5);
 
@@ -33,15 +29,15 @@ export default function ExpandableJobDetails({
     <div className="space-y-2.5">
       <div>
         <p
-          className={`text-xs leading-relaxed whitespace-pre-line ${
-            dark ? 'text-slate-300 max-w-3xl' : 'text-slate-600'
+          className={`text-[13px] leading-relaxed whitespace-pre-line ${
+            dark ? 'text-slate-300 max-w-3xl' : 'text-[#64748B]'
           } ${
             !expanded
               ? 'line-clamp-3'
-              : 'max-h-72 overflow-y-auto pr-2 rounded-lg p-2.5 border ' +
+              : 'max-h-72 overflow-y-auto rc-scroll pr-2 rounded-[8px] p-3 border ' +
                 (dark
                   ? 'bg-slate-800/70 border-slate-700 text-slate-200'
-                  : 'bg-slate-50/80 border-slate-200 text-slate-700')
+                  : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#111827]')
           }`}
         >
           {safeDesc}
@@ -51,7 +47,7 @@ export default function ExpandableJobDetails({
           <button
             type="button"
             onClick={() => setExpanded((prev) => !prev)}
-            className={`mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold transition-colors ${btnColors}`}
+            className={`mt-1.5 inline-flex items-center gap-1 text-[12px] font-medium transition-colors ${btnColors}`}
           >
             {expanded ? (
               <>
@@ -70,34 +66,36 @@ export default function ExpandableJobDetails({
 
       {experience && (
         <div
-          className={`flex items-center gap-1.5 text-xs ${
-            dark ? 'text-slate-400' : 'text-slate-500'
+          className={`flex items-center gap-1.5 text-[12px] ${
+            dark ? 'text-slate-400' : 'text-[#64748B]'
           }`}
         >
-          {showExperienceIcon && <Clock className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />}
+          {showExperienceIcon && (
+            <Clock className="w-3.5 h-3.5 text-[#94A3B8] flex-shrink-0" />
+          )}
           <span>
             Experience Required:{' '}
-            <strong className={dark ? 'text-slate-200' : 'text-slate-700'}>
+            <span className={`font-medium ${dark ? 'text-slate-200' : 'text-[#111827]'}`}>
               {experience}
-            </strong>
+            </span>
           </span>
         </div>
       )}
 
       {skills.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1.5">
           {dark && (
-            <span className="text-xs text-slate-400 font-semibold mr-1">
+            <span className="text-[12px] text-slate-400 font-medium mr-0.5">
               Required Skills:
             </span>
           )}
           {visibleSkills.map((s, idx) => (
             <span
               key={idx}
-              className={`px-2 py-0.5 rounded text-[11px] font-medium ${
+              className={`px-2 py-0.5 rounded-[6px] text-[11px] font-medium border ${
                 dark
-                  ? 'bg-slate-800 border border-slate-700 text-slate-200'
-                  : 'bg-slate-100 text-slate-700'
+                  ? 'bg-slate-800 border-slate-700 text-slate-200'
+                  : 'bg-[#F1F5F9] border-[#E2E8F0] text-[#111827]'
               }`}
             >
               {s}
@@ -107,8 +105,8 @@ export default function ExpandableJobDetails({
             <button
               type="button"
               onClick={() => setExpanded(true)}
-              className={`px-1.5 py-0.5 text-[11px] font-semibold hover:underline ${
-                dark ? 'text-blue-300' : 'text-slate-500 hover:text-slate-800'
+              className={`px-1.5 py-0.5 text-[11px] font-medium hover:underline ${
+                dark ? 'text-blue-300' : 'text-[#2563EB]'
               }`}
             >
               +{skills.length - 5} more

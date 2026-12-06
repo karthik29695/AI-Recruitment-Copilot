@@ -3,14 +3,105 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
   body {
-    @apply bg-slate-50 text-slate-900 font-sans selection:bg-blue-100 selection:text-blue-800;
+    @apply bg-[#F8FAFC] text-[#111827] font-sans selection:bg-blue-100 selection:text-blue-900;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
 }
 
-/* Custom smooth transitions and animations */
-.glass-card {
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(226, 232, 240, 0.8);
+@layer components {
+  /* Buttons */
+  .rc-btn-primary {
+    @apply inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-[8px] text-[13px] font-medium text-white bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-blue-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/30 focus-visible:ring-offset-1 disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .rc-btn-secondary {
+    @apply inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-[8px] text-[13px] font-medium text-[#111827] bg-white border border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/20 focus-visible:ring-offset-1 disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .rc-btn-destructive {
+    @apply inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-[8px] text-[13px] font-medium text-[#DC2626] bg-white border border-red-200 hover:bg-red-50 hover:border-red-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  /* Inputs */
+  .rc-input {
+    @apply block w-full h-9 px-3 text-[13px] text-[#111827] placeholder:text-[#94A3B8] bg-white border border-[#E2E8F0] rounded-[8px] transition-colors focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15;
+  }
+
+  .rc-textarea {
+    @apply block w-full px-3 py-2 text-[13px] text-[#111827] placeholder:text-[#94A3B8] bg-white border border-[#E2E8F0] rounded-[8px] transition-colors focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15;
+  }
+
+  .rc-label {
+    @apply block text-[12px] font-medium text-[#111827] mb-1.5;
+  }
+
+  /* Surfaces & Panels */
+  .rc-panel {
+    @apply bg-white border border-[#E2E8F0] rounded-[12px];
+  }
+
+  .rc-card {
+    @apply bg-white border border-[#E2E8F0] rounded-[10px];
+  }
+
+  /* Tables */
+  .rc-table {
+    @apply w-full text-left border-collapse;
+  }
+
+  .rc-table thead tr {
+    @apply bg-[#F8FAFC] border-b border-[#E2E8F0];
+  }
+
+  .rc-table th {
+    @apply py-2.5 px-4 text-[11px] font-semibold uppercase tracking-wider text-[#64748B];
+  }
+
+  .rc-table tbody tr {
+    @apply border-b border-[#E2E8F0] last:border-b-0 hover:bg-[#F8FAFC] transition-colors;
+  }
+
+  .rc-table td {
+    @apply py-3 px-4 text-[13px] text-[#111827] align-middle;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle custom scrollbars */
+.rc-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.rc-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.rc-scroll::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+}
+
+.rc-scroll::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

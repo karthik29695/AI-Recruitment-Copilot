@@ -1,6 +1,5 @@
 import React from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import Navbar from './components/Navbar';
 import AuthPage from './pages/AuthPage';
 import HRDashboard from './pages/hr/HRDashboard';
 import RecruiterDashboard from './pages/recruiter/RecruiterDashboard';
@@ -11,36 +10,27 @@ function MainLayout() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm font-semibold text-slate-600">Loading AI Recruitment Copilot...</p>
+          <div className="w-7 h-7 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin" />
+          <p className="text-[13px] font-medium text-[#64748B]">
+            Loading Recruitment Copilot...
+          </p>
         </div>
       </div>
     );
   }
 
   if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex flex-col">
-        <Navbar />
-        <main className="flex-1">
-          <AuthPage />
-        </main>
-      </div>
-    );
+    return <AuthPage />;
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      <Navbar />
-
-      <main className="flex-1">
-        {(user.role === 'hr' || user.role === 'admin') && <HRDashboard />}
-        {user.role === 'recruiter' && <RecruiterDashboard />}
-        {user.role === 'candidate' && <CandidateDashboard />}
-      </main>
-    </div>
+    <>
+      {(user.role === 'hr' || user.role === 'admin') && <HRDashboard />}
+      {user.role === 'recruiter' && <RecruiterDashboard />}
+      {user.role === 'candidate' && <CandidateDashboard />}
+    </>
   );
 }
 
