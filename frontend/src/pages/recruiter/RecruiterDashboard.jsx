@@ -4,6 +4,10 @@ import DashboardShell from '../../components/DashboardShell';
 import ExpandableJobDetails from '../../components/ExpandableJobDetails';
 import StatusBadge from '../../components/StatusBadge';
 import ScoreBar from '../../components/ScoreBar';
+import InterviewReportCard from '../../components/InterviewReportCard';
+import InterviewAnalyticsPanel from '../../components/InterviewAnalyticsPanel';
+import ATSIntegrationPanel from '../../components/ATSIntegrationPanel';
+import { syncMatchToATSApi } from '../../api/ats';
 import {
   getJobsApi,
   postJobApi,
@@ -42,6 +46,8 @@ import {
   Search,
   ArrowRight,
   Trash2,
+  BarChart3,
+  Link2,
 } from 'lucide-react';
 
 export default function RecruiterDashboard() {
@@ -74,6 +80,10 @@ export default function RecruiterDashboard() {
   const [candidateAnalysis, setCandidateAnalysis] = useState(null);
   const [loadingAnalysis, setLoadingAnalysis] = useState(false);
   const [regeneratingQuestions, setRegeneratingQuestions] = useState(false);
+  const [questionDifficulty, setQuestionDifficulty] = useState('Mixed');
+  const [questionUseLlm, setQuestionUseLlm] = useState(false);
+  const [syncingAts, setSyncingAts] = useState(false);
+  const [atsSyncNotice, setAtsSyncNotice] = useState(null);
   const [evaluatingBatch, setEvaluatingBatch] = useState(false);
 
   // Resume upload state
@@ -219,7 +229,12 @@ export default function RecruiterDashboard() {
     if (!selectedJobId || !selectedCandidateId) return;
     setRegeneratingQuestions(true);
     try {
-      const newQuestions = await regenerateQuestionsApi(selectedJobId, selectedCandidateId);
+      const newQuestions = await regenerateQuestionsApi(
+        selectedJobId,
+        selectedCandidateId,
+        questionDifficulty,
+        questionUseLlm
+      );
       setCandidateAnalysis((prev) =>
         prev ? { ...prev, questions: newQuestions } : prev
       );
@@ -227,6 +242,21 @@ export default function RecruiterDashboard() {
       console.error('Failed to regenerate questions:', err);
     } finally {
       setRegeneratingQuestions(false);
+    }
+  }
+
+  async function handleSyncCandidateToATS(matchId) {
+    if (!matchId) return;
+    setSyncingAts(true);
+    setAtsSyncNotice(null);
+    try {
+      const logs = await syncMatchToATSApi(matchId);
+      const count = Array.isArray(logs) ? logs.length : 1;
+      setAtsSyncNotice(`Synchronized candidate evaluation & report to ${count} ATS connector(s).`);
+    } catch (err) {
+      setAtsSyncNotice(err.message || 'ATS synchronization failed.');
+    } finally {
+      setSyncingAts(false);
     }
   }
 
@@ -400,6 +430,8 @@ export default function RecruiterDashboard() {
       icon: Users,
       count: candidates.length,
     },
+    { id: 'interview_analytics', label: 'Interview Analytics', icon: BarChart3 },
+    { id: 'ats_integrations', label: 'ATS Integrations', icon: Link2 },
   ];
 
   const handleTabChange = (tabId) => {
@@ -1156,13 +1188,38 @@ export default function RecruiterDashboard() {
                           </p>
                         </div>
 
-                        <div className="inline-flex items-center gap-2 bg-[#F8FAFC] px-3 py-1.5 rounded-[8px] border border-[#E2E8F0] self-start">
-                          <FileText className="w-4 h-4 text-[#2563EB]" strokeWidth={1.75} />
-                          <span className="text-[12px] font-medium text-[#111827] truncate max-w-[180px]">
-                            {candidateAnalysis.candidate.resume_path || 'Resume.pdf'}
-                          </span>
+                        <div className="flex flex-wrap items-center gap-2 self-start">
+                          {(() => {
+                            const activeRow = candidates.find((c) => c.candidate_id === selectedCandidateId);
+                            return activeRow?.match_id ? (
+                              <button
+                                type="button"
+                                onClick={() => handleSyncCandidateToATS(activeRow.match_id)}
+                                disabled={syncingAts}
+                                className="rc-btn-secondary h-8 px-2.5 text-[11px]"
+                              >
+                                <Link2 className="w-3.5 h-3.5 text-[#2563EB]" />
+                                <span>{syncingAts ? 'Syncing...' : 'Sync to ATS'}</span>
+                              </button>
+                            ) : null;
+                          })()}
+                          <div className="inline-flex items-center gap-2 bg-[#F8FAFC] px-3 py-1.5 rounded-[8px] border border-[#E2E8F0]">
+                            <FileText className="w-4 h-4 text-[#2563EB]" strokeWidth={1.75} />
+                            <span className="text-[12px] font-medium text-[#111827] truncate max-w-[180px]">
+                              {candidateAnalysis.candidate.resume_path || 'Resume.pdf'}
+                            </span>
+                          </div>
                         </div>
                       </div>
+
+                      {atsSyncNotice && (
+                        <div className="p-2.5 rounded-[8px] bg-[#EFF6FF] border border-blue-200 text-[12px] text-[#1D4ED8] flex items-center justify-between gap-2">
+                          <span>{atsSyncNotice}</span>
+                          <button type="button" onClick={() => setAtsSyncNotice(null)} className="text-current">
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
 
                       {/* Matching Metrics Row */}
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -1468,9 +1525,14 @@ export default function RecruiterDashboard() {
                       </div>
                     </section>
 
-                    {/* 3. Role-Specific Interview Questions */}
+                    {/* 3. Persisted AI Interview Simulation Report (if completed) */}
+                    {candidateAnalysis.latest_interview_report && (
+                      <InterviewReportCard report={candidateAnalysis.latest_interview_report} />
+                    )}
+
+                    {/* 4. Role-Specific & Difficulty-Calibrated Interview Questions */}
                     <section className="rc-panel p-6 space-y-4">
-                      <div className="flex items-center justify-between pb-3.5 border-b border-[#E2E8F0] gap-3">
+                      <div className="flex flex-wrap items-center justify-between pb-3.5 border-b border-[#E2E8F0] gap-3">
                         <div>
                           <h3 className="font-semibold text-[#111827] text-[15px] flex items-center gap-2">
                             <HelpCircle className="w-4 h-4 text-[#2563EB]" strokeWidth={1.75} />
@@ -1481,19 +1543,42 @@ export default function RecruiterDashboard() {
                           </p>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={handleRegenerateQuestions}
-                          disabled={regeneratingQuestions}
-                          className="rc-btn-secondary h-8 px-3 text-[12px]"
-                        >
-                          <RefreshCw
-                            className={`w-3.5 h-3.5 ${
-                              regeneratingQuestions ? 'animate-spin' : ''
-                            }`}
-                          />
-                          <span>Regenerate</span>
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select
+                            value={questionDifficulty}
+                            onChange={(e) => setQuestionDifficulty(e.target.value)}
+                            className="h-8 px-2 rounded-[8px] border border-[#E2E8F0] bg-white text-[12px] text-[#111827]"
+                            title="Target question difficulty"
+                          >
+                            <option value="Mixed">Mixed Difficulty</option>
+                            <option value="Basic">Basic</option>
+                            <option value="Intermediate">Intermediate</option>
+                            <option value="Advanced">Advanced</option>
+                          </select>
+
+                          <label className="inline-flex items-center gap-1.5 text-[11px] text-[#475569] cursor-pointer px-2 py-1 rounded-[6px] bg-[#F8FAFC] border border-[#E2E8F0]">
+                            <input
+                              type="checkbox"
+                              checked={questionUseLlm}
+                              onChange={(e) => setQuestionUseLlm(e.target.checked)}
+                            />
+                            <span>AI Gen</span>
+                          </label>
+
+                          <button
+                            type="button"
+                            onClick={handleRegenerateQuestions}
+                            disabled={regeneratingQuestions}
+                            className="rc-btn-secondary h-8 px-3 text-[12px]"
+                          >
+                            <RefreshCw
+                              className={`w-3.5 h-3.5 ${
+                                regeneratingQuestions ? 'animate-spin' : ''
+                              }`}
+                            />
+                            <span>Regenerate</span>
+                          </button>
+                        </div>
                       </div>
 
                       <div className="space-y-3">
@@ -1534,6 +1619,25 @@ export default function RecruiterDashboard() {
             </div>
           )}
         </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB 4: INTERVIEW ANALYTICS DATA STORAGE                                   */}
+      {/* ========================================================================= */}
+      {activeTab === 'interview_analytics' && <InterviewAnalyticsPanel />}
+
+      {/* ========================================================================= */}
+      {/* TAB 5: ATS INTEGRATIONS (GREENHOUSE, LEVER, WORKDAY, ZOHO RECRUIT)        */}
+      {/* ========================================================================= */}
+      {activeTab === 'ats_integrations' && (
+        <ATSIntegrationPanel
+          jobs={jobs}
+          candidates={candidates}
+          onDataSynced={() => {
+            loadJobs();
+            if (selectedJobId) loadCandidatesForJob(selectedJobId);
+          }}
+        />
       )}
 
       {/* Modal for Uploading / Posting Job Description */}

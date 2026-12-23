@@ -8,6 +8,7 @@ from app.models.user import User
 from app.models.job import Job
 from app.models.candidate import Candidate
 from app.models.candidate_match import CandidateMatch
+from app.models.ats import ATSConnection, ATSSyncLog
 from app.schemas.recruitment import (
     JobCreate,
     JobOut,
@@ -16,11 +17,13 @@ from app.schemas.recruitment import (
     HRStatusUpdate,
     CandidateDetailedEvaluation,
     CandidateSimpleOut,
+    InterviewReportOut,
     LearningRecommendationItem,
     QuestionItem,
 )
 from app.api.deps import get_current_user
 from app.core.company import get_user_company, get_job_company, companies_match
+from app.services.ats_connector import sync_match_to_ats
 from app.services.matching_engine import rank_candidates_for_job, delete_job_cascade, build_candidate_dossier
 from app.services.resume_parser import extract_text_from_file
 from app.services.jd_analyzer import parse_job_description
@@ -210,6 +213,26 @@ def update_candidate_hiring_status(
     match.status = status_in.status
     db.commit()
     db.refresh(match)
+
+    # Dispatch ATS stage sync if active connectors exist for this organization
+    if job:
+        org_name = "Infosys" if is_demo else (get_job_company(job) or hr_comp or "Organization")
+        cand_obj = db.query(Candidate).filter(Candidate.candidate_id == match.candidate_id).first()
+        active_conns = [
+            c for c in db.query(ATSConnection).filter(ATSConnection.is_active == True).all()
+            if companies_match(c.organization, org_name)
+        ]
+        if cand_obj and active_conns:
+            for conn in active_conns:
+                sync_match_to_ats(
+                    db=db,
+                    conn=conn,
+                    match=match,
+                    candidate=cand_obj,
+                    job=job,
+                    event_type="status_sync",
+                )
+
     return {
         "status": "success", 
         "message": f"Application status updated to '{match.status}'", 
@@ -439,4 +462,9 @@ def get_hr_candidate_analysis(
         recommended_courses=dossier["recommended_courses"],
         learning_recommendations=[LearningRecommendationItem(**lr) for lr in dossier["learning_recommendations"]],
         questions=[QuestionItem(**q) for q in dossier["questions"]],
+        latest_interview_report=(
+            InterviewReportOut(**dossier["latest_interview_report"])
+            if dossier.get("latest_interview_report")
+            else None
+        ),
     )

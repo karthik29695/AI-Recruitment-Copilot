@@ -392,13 +392,22 @@ def persist_match_and_skill_gap(
 def delete_job_cascade(db: Session, job) -> None:
     """
     Permanently delete a Job and all dependent database records
-    (CandidateMatch, SkillGapReport, InterviewQuestion) plus its FAISS embedding.
+    (CandidateMatch, SkillGapReport, InterviewQuestion, InterviewSession, InterviewAnalyticsRecord)
+    plus its FAISS embedding.
     """
     from app.models.candidate_match import CandidateMatch
     from app.models.skill_gap import SkillGapReport
     from app.models.interview_question import InterviewQuestion
+    from app.models.interview_session import InterviewSession, InterviewTurn, InterviewAnalyticsRecord
 
     job_id = job.job_id
+    session_ids = [
+        sid for (sid,) in db.query(InterviewSession.session_id).filter(InterviewSession.job_id == job_id).all()
+    ]
+    if session_ids:
+        db.query(InterviewAnalyticsRecord).filter(InterviewAnalyticsRecord.session_id.in_(session_ids)).delete(synchronize_session=False)
+        db.query(InterviewTurn).filter(InterviewTurn.session_id.in_(session_ids)).delete(synchronize_session=False)
+        db.query(InterviewSession).filter(InterviewSession.session_id.in_(session_ids)).delete(synchronize_session=False)
     db.query(InterviewQuestion).filter(InterviewQuestion.job_id == job_id).delete(synchronize_session=False)
     db.query(SkillGapReport).filter(SkillGapReport.job_id == job_id).delete(synchronize_session=False)
     db.query(CandidateMatch).filter(CandidateMatch.job_id == job_id).delete(synchronize_session=False)
@@ -577,4 +586,51 @@ def build_candidate_dossier(db: Session, job, cand) -> Dict[str, Any]:
             }
             for q in saved_questions
         ],
+        "latest_interview_report": _get_latest_interview_report_dict(db, job.job_id, cand.candidate_id),
+    }
+
+
+def _get_latest_interview_report_dict(db: Session, job_id: int, candidate_id: int) -> Optional[Dict[str, Any]]:
+    from app.models.interview_session import InterviewSession
+    from app.models.candidate import Candidate
+    from app.models.job import Job
+
+    sess = (
+        db.query(InterviewSession)
+        .filter(
+            InterviewSession.job_id == job_id,
+            InterviewSession.candidate_id == candidate_id,
+            InterviewSession.status == "completed",
+        )
+        .order_by(InterviewSession.completed_at.desc())
+        .first()
+    )
+    if not sess:
+        return None
+    cand = db.query(Candidate).filter(Candidate.candidate_id == candidate_id).first()
+    job = db.query(Job).filter(Job.job_id == job_id).first()
+    return {
+        "session_id": sess.session_id,
+        "candidate_id": sess.candidate_id,
+        "candidate_name": cand.name if cand else "Candidate",
+        "job_id": sess.job_id,
+        "job_title": job.job_title if job else "Role",
+        "difficulty": sess.difficulty or "Mixed",
+        "status": sess.status,
+        "total_questions": sess.total_questions or 0,
+        "answered_questions": sess.answered_questions or 0,
+        "overall_score": sess.overall_score,
+        "technical_score": sess.technical_score,
+        "communication_score": sess.communication_score,
+        "problem_solving_score": sess.problem_solving_score,
+        "readiness_level": sess.readiness_level,
+        "hiring_recommendation": sess.hiring_recommendation,
+        "report_summary": sess.report_summary,
+        "strengths": _safe_json_loads(sess.strengths, []),
+        "improvement_areas": _safe_json_loads(sess.improvement_areas, []),
+        "scoring_engine": sess.scoring_engine,
+        "ats_synced": bool(sess.ats_synced),
+        "ats_status_after": sess.ats_status_after,
+        "started_at": sess.started_at,
+        "completed_at": sess.completed_at,
     }

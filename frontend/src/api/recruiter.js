@@ -37,10 +37,17 @@ export async function evaluateJobCandidatesApi(jobId) {
   });
 }
 
-export async function regenerateQuestionsApi(jobId, candidateId) {
-  return await apiRequest(`/recruiter/jobs/${jobId}/candidates/${candidateId}/generate-questions`, {
-    method: 'POST',
+export async function regenerateQuestionsApi(jobId, candidateId, difficulty = 'Mixed', useLlm = false) {
+  const params = new URLSearchParams({
+    difficulty,
+    use_llm: String(Boolean(useLlm)),
   });
+  return await apiRequest(
+    `/recruiter/jobs/${jobId}/candidates/${candidateId}/generate-questions?${params.toString()}`,
+    {
+      method: 'POST',
+    }
+  );
 }
 
 

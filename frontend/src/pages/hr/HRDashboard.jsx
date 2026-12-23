@@ -4,6 +4,10 @@ import DashboardShell from '../../components/DashboardShell';
 import ExpandableJobDetails from '../../components/ExpandableJobDetails';
 import StatusBadge from '../../components/StatusBadge';
 import ScoreBar from '../../components/ScoreBar';
+import InterviewReportCard from '../../components/InterviewReportCard';
+import InterviewAnalyticsPanel from '../../components/InterviewAnalyticsPanel';
+import ATSIntegrationPanel from '../../components/ATSIntegrationPanel';
+import { syncMatchToATSApi } from '../../api/ats';
 import {
   getHRAnalyticsApi,
   getHRRequisitionsApi,
@@ -38,6 +42,8 @@ import {
   Eye,
   ArrowRight,
   Activity,
+  BarChart3,
+  Link2,
 } from 'lucide-react';
 
 export default function HRDashboard() {
@@ -167,6 +173,25 @@ export default function HRDashboard() {
       setDossierError(err.message || 'Failed to load candidate dossier and resume details.');
     } finally {
       setLoadingDossier(false);
+    }
+  }
+
+  async function handleSyncMatchToATS(matchId, candidateName) {
+    setUpdatingMatchId(matchId);
+    setNotification(null);
+    try {
+      const logs = await syncMatchToATSApi(matchId);
+      setNotification({
+        type: 'success',
+        message: `Synchronized ${candidateName} to ${Array.isArray(logs) ? logs.length : 1} ATS connector(s).`,
+      });
+    } catch (err) {
+      setNotification({
+        type: 'error',
+        message: err.message || `Failed to sync ${candidateName} to ATS.`,
+      });
+    } finally {
+      setUpdatingMatchId(null);
     }
   }
 
@@ -340,6 +365,8 @@ export default function HRDashboard() {
       icon: Users,
       count: candidates.length,
     },
+    { id: 'interview_analytics', label: 'Interview Analytics', icon: BarChart3 },
+    { id: 'ats_integrations', label: 'ATS Integrations', icon: Link2 },
   ];
 
   return (
@@ -1028,6 +1055,15 @@ export default function HRDashboard() {
                               </button>
                               <button
                                 type="button"
+                                onClick={() => handleSyncMatchToATS(cand.match_id, cand.name)}
+                                disabled={isUpdating}
+                                title="Sync candidate profile & interview report to ATS"
+                                className="h-7 px-2 rounded-[6px] bg-white hover:bg-[#EFF6FF] text-[#2563EB] font-medium text-[11px] border border-[#E2E8F0] disabled:opacity-40 transition-colors"
+                              >
+                                <Link2 className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() =>
                                   handleStatusUpdate(cand.match_id, 'Shortlisted', cand.name)
                                 }
@@ -1071,6 +1107,22 @@ export default function HRDashboard() {
             </div>
           )}
         </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB 4: INTERVIEW ANALYTICS DATA STORAGE                                   */}
+      {/* ========================================================================= */}
+      {activeTab === 'interview_analytics' && <InterviewAnalyticsPanel />}
+
+      {/* ========================================================================= */}
+      {/* TAB 5: ATS INTEGRATIONS                                                   */}
+      {/* ========================================================================= */}
+      {activeTab === 'ats_integrations' && (
+        <ATSIntegrationPanel
+          jobs={requisitions}
+          candidates={candidates}
+          onDataSynced={loadAllData}
+        />
       )}
 
       {/* ========================================================================= */}
@@ -1593,6 +1645,11 @@ export default function HRDashboard() {
                           {dossierData.recommendation_notes}
                         </p>
                       </div>
+                    )}
+
+                    {/* Persisted AI Interview Simulation Report */}
+                    {dossierData.latest_interview_report && (
+                      <InterviewReportCard report={dossierData.latest_interview_report} compact={false} />
                     )}
 
                     {/* Stored Interview Prep Questions */}

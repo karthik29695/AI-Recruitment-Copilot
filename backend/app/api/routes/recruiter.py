@@ -10,6 +10,7 @@ from app.models.candidate import Candidate
 from app.models.candidate_match import CandidateMatch
 from app.models.skill_gap import SkillGapReport
 from app.models.interview_question import InterviewQuestion
+from app.models.interview_session import InterviewSession
 from app.models.user import User
 from app.schemas.recruitment import (
     JobCreate,
@@ -17,6 +18,7 @@ from app.schemas.recruitment import (
     CandidateMatchItem,
     CandidateDetailedEvaluation,
     CandidateSimpleOut,
+    InterviewReportOut,
     QuestionItem,
     ResumeUploadResponse,
     JDUploadResponse,
@@ -296,7 +298,18 @@ def get_job_candidates(
                 match.scoring_engine = eff_engine
                 dirty = True
 
+        latest_iv = (
+            db.query(InterviewSession)
+            .filter(
+                InterviewSession.job_id == job.job_id,
+                InterviewSession.candidate_id == cand.candidate_id,
+                InterviewSession.status == "completed",
+            )
+            .order_by(InterviewSession.completed_at.desc())
+            .first()
+        )
         raw_items.append({
+            "match_id": match.match_id,
             "candidate_id": cand.candidate_id,
             "name": cand.name,
             "email": cand.email,
@@ -306,6 +319,7 @@ def get_job_candidates(
             "key_skills": cand_skills[:5],
             "match_score": eff_match,
             "hiring_score": eff_hiring,
+            "interview_score": latest_iv.overall_score if latest_iv else None,
             "skill_match_score": eff_skill,
             "experience_match_score": eff_exp,
             "semantic_similarity": eff_sem,
@@ -373,6 +387,11 @@ def get_candidate_analysis(
         recommended_courses=dossier["recommended_courses"],
         learning_recommendations=[LearningRecommendationItem(**lr) for lr in dossier["learning_recommendations"]],
         questions=[QuestionItem(**q) for q in dossier["questions"]],
+        latest_interview_report=(
+            InterviewReportOut(**dossier["latest_interview_report"])
+            if dossier.get("latest_interview_report")
+            else None
+        ),
     )
 
 @router.post("/jobs/{job_id}/evaluate", response_model=BatchEvaluationResponse)
@@ -583,10 +602,12 @@ def get_candidate_skill_gap_report(
 def regenerate_candidate_questions(
     job_id: int,
     candidate_id: int,
+    difficulty: str = "Mixed",
+    use_llm: bool = False,
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user_optional)
 ):
-    """Regenerate customized interview questions tailored to the candidate and job."""
+    """Regenerate customized role-specific & difficulty-based interview questions."""
     user = current_user if isinstance(current_user, User) else None
     job = db.query(Job).filter(Job.job_id == job_id).first()
     if not job:
@@ -621,7 +642,11 @@ def regenerate_candidate_questions(
     generated = generate_interview_questions_for_role(
         job_title=job.job_title,
         required_skills=job_skills,
-        missing_skills=eval_res["missing_skills"]
+        missing_skills=eval_res["missing_skills"],
+        difficulty=difficulty,
+        candidate_projects=cand.projects,
+        num_questions=5,
+        use_llm=use_llm,
     )
 
     new_questions = []
@@ -639,7 +664,9 @@ def regenerate_candidate_questions(
             question_text=q["question_text"],
             difficulty_level=q["difficulty_level"],
             category=q["category"],
-            response_time=q["response_time"]
+            response_time=q["response_time"],
+            expected_topics=q.get("expected_topics", []),
+            source=q.get("source"),
         ))
     db.commit()
 

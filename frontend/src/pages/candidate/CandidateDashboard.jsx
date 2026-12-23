@@ -4,6 +4,7 @@ import DashboardShell from '../../components/DashboardShell';
 import ExpandableJobDetails from '../../components/ExpandableJobDetails';
 import StatusBadge from '../../components/StatusBadge';
 import ScoreBar from '../../components/ScoreBar';
+import InterviewSimulatorPanel from '../../components/InterviewSimulatorPanel';
 import {
   getCandidateProfileApi,
   uploadCandidateResumeApi,
@@ -30,14 +31,17 @@ import {
   ArrowRight,
   X,
   Clock,
+  Mic,
+  Play,
 } from 'lucide-react';
 
 export default function CandidateDashboard() {
   const { user } = useAuth();
   const fileInputRef = useRef(null);
 
-  // Tab State: 'dashboard' | 'browse_jobs' | 'applied_jobs'
+  // Tab State: 'dashboard' | 'browse_jobs' | 'applied_jobs' | 'interview_simulator'
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [simulatorJobId, setSimulatorJobId] = useState(null);
 
   // Profile State
   const [profile, setProfile] = useState(null);
@@ -203,6 +207,7 @@ export default function CandidateDashboard() {
     { id: 'dashboard', label: 'Dashboard & Profile', icon: User },
     { id: 'browse_jobs', label: 'Browse Jobs', icon: Briefcase, count: jobs.length },
     { id: 'applied_jobs', label: 'Jobs Applied', icon: Send, count: applications.length },
+    { id: 'interview_simulator', label: 'AI Interview Simulator', icon: Mic },
   ];
 
   const candidateDisplayName = profile?.name || user?.full_name || 'Candidate';
@@ -929,19 +934,27 @@ export default function CandidateDashboard() {
                       </div>
                     )}
 
-                    {/* AI Interview Questions */}
+                    {/* AI Interview Questions & Launch Simulator */}
                     {app.questions && app.questions.length > 0 && (
                       <div className="pt-4 border-t border-[#E2E8F0] space-y-3">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <h4 className="text-[13px] font-semibold text-[#111827] flex items-center gap-2">
                             <BookOpen className="w-4 h-4 text-[#2563EB]" strokeWidth={1.75} />
                             <span>
                               AI Mock Interview Preparation ({app.questions.length})
                             </span>
                           </h4>
-                          <span className="text-[11px] text-[#64748B]">
-                            Technical Screening Simulation
-                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSimulatorJobId(app.job_id);
+                              setActiveTab('interview_simulator');
+                            }}
+                            className="rc-btn-primary h-7 px-3 text-[11px]"
+                          >
+                            <Play className="w-3 h-3" />
+                            <span>Start AI Interview Simulation</span>
+                          </button>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -973,6 +986,18 @@ export default function CandidateDashboard() {
             </div>
           )}
         </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB 4: AI INTERVIEW SIMULATOR & EVALUATION REPORT                         */}
+      {/* ========================================================================= */}
+      {activeTab === 'interview_simulator' && (
+        <InterviewSimulatorPanel
+          jobs={jobs}
+          applications={applications}
+          preselectedJobId={simulatorJobId}
+          onInterviewCompleted={loadAllData}
+        />
       )}
     </DashboardShell>
   );

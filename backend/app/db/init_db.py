@@ -6,6 +6,8 @@ from app.models.candidate import Candidate
 from app.models.candidate_match import CandidateMatch
 from app.models.skill_gap import SkillGapReport
 from app.models.interview_question import InterviewQuestion
+from app.models.interview_session import InterviewSession, InterviewTurn, InterviewAnalyticsRecord
+from app.models.ats import ATSConnection, ATSSyncLog
 from app.core.security import get_password_hash
 from app.services.matching_engine import evaluate_candidate_match, parse_skills
 from app.services.question_engine import generate_interview_questions_for_role
@@ -67,6 +69,35 @@ def init_db(db: Session):
                 if col_name not in sg_cols:
                     conn.execute(text(f"ALTER TABLE skill_gap_reports ADD COLUMN {col_name} {col_type}"))
                     conn.commit()
+
+            # Check Milestone 3 MCQ / Coding columns on interview_sessions & interview_turns
+            res_is = conn.execute(text("PRAGMA table_info(interview_sessions)")).fetchall()
+            is_cols = [r[1] for r in res_is]
+            if is_cols and "interview_mode" not in is_cols:
+                conn.execute(text("ALTER TABLE interview_sessions ADD COLUMN interview_mode VARCHAR DEFAULT 'conversational'"))
+                conn.commit()
+
+            res_it = conn.execute(text("PRAGMA table_info(interview_turns)")).fetchall()
+            it_cols = [r[1] for r in res_it]
+            if it_cols:
+                for col_name, col_type in [
+                    ("question_type", "VARCHAR DEFAULT 'conversational'"),
+                    ("options", "TEXT"),
+                    ("correct_answer", "TEXT"),
+                    ("starter_code", "TEXT"),
+                    ("test_cases", "TEXT"),
+                    ("execution_result", "TEXT"),
+                ]:
+                    if col_name not in it_cols:
+                        conn.execute(text(f"ALTER TABLE interview_turns ADD COLUMN {col_name} {col_type}"))
+                        conn.commit()
+
+            # Check api_token column on ats_connections
+            res_ats = conn.execute(text("PRAGMA table_info(ats_connections)")).fetchall()
+            ats_cols = [r[1] for r in res_ats]
+            if ats_cols and "api_token" not in ats_cols:
+                conn.execute(text("ALTER TABLE ats_connections ADD COLUMN api_token TEXT"))
+                conn.commit()
     except Exception as e:
         pass
     
@@ -269,3 +300,23 @@ def init_db(db: Session):
                 db.add(gap_report)
 
     db.commit()
+
+    # 5. Seed default Internal ATS connector for demo Infosys organization if absent
+    existing_ats = (
+        db.query(ATSConnection)
+        .filter(ATSConnection.organization == "Infosys", ATSConnection.provider == "internal_ats")
+        .first()
+    )
+    if not existing_ats:
+        hr_demo = db.query(User).filter(User.email == "hr@infosys.com").first()
+        db.add(
+            ATSConnection(
+                organization="Infosys",
+                provider="internal_ats",
+                display_name="Internal Enterprise ATS",
+                auto_sync_after_interview=True,
+                is_active=True,
+                created_by_user_id=hr_demo.id if hr_demo else None,
+            )
+        )
+        db.commit()

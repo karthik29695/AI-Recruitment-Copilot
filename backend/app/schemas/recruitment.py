@@ -49,6 +49,7 @@ class LearningRecommendationItem(BaseModel):
 
 class CandidateMatchItem(BaseModel):
     rank: Optional[int] = None
+    match_id: Optional[int] = None
     candidate_id: int
     name: str
     email: str
@@ -58,6 +59,7 @@ class CandidateMatchItem(BaseModel):
     key_skills: List[str] = []
     match_score: float
     hiring_score: float
+    interview_score: Optional[float] = None
     skill_match_score: Optional[float] = None
     experience_match_score: Optional[float] = None
     semantic_similarity: Optional[float] = None
@@ -71,6 +73,40 @@ class QuestionItem(BaseModel):
     difficulty_level: str
     category: str
     response_time: str
+    question_type: str = "conversational"
+    expected_topics: List[str] = []
+    options: List[dict] = []
+    starter_code: Optional[str] = None
+    sample_cases: List[dict] = []
+    source: Optional[str] = None
+
+
+class InterviewReportOut(BaseModel):
+    session_id: int
+    candidate_id: int
+    candidate_name: str
+    job_id: int
+    job_title: str
+    difficulty: str
+    interview_mode: str = "conversational"
+    status: str
+    total_questions: int
+    answered_questions: int
+    overall_score: Optional[float] = None
+    technical_score: Optional[float] = None
+    communication_score: Optional[float] = None
+    problem_solving_score: Optional[float] = None
+    readiness_level: Optional[str] = None
+    hiring_recommendation: Optional[str] = None
+    report_summary: Optional[str] = None
+    strengths: List[str] = []
+    improvement_areas: List[str] = []
+    scoring_engine: Optional[str] = None
+    ats_synced: bool = False
+    ats_status_after: Optional[str] = None
+    started_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+
 
 class CandidateDetailedEvaluation(BaseModel):
     candidate: CandidateSimpleOut
@@ -92,6 +128,7 @@ class CandidateDetailedEvaluation(BaseModel):
     recommended_courses: List[str]
     learning_recommendations: List[LearningRecommendationItem] = []
     questions: List[QuestionItem]
+    latest_interview_report: Optional[InterviewReportOut] = None
 
 class SkillGapReportOut(BaseModel):
     candidate_id: int
@@ -220,3 +257,171 @@ class HRCandidateItem(BaseModel):
 
 class HRStatusUpdate(BaseModel):
     status: str
+
+
+# =========================================================================
+# Milestone 3: AI Interview Assistance, Simulation, Scoring & Analytics
+# =========================================================================
+
+class QuestionGenerateRequest(BaseModel):
+    job_id: Optional[int] = None
+    job_title: Optional[str] = None
+    required_skills: Optional[List[str]] = None
+    missing_skills: Optional[List[str]] = None
+    difficulty: str = "Mixed"  # Basic | Intermediate | Advanced | Mixed
+    interview_mode: str = "conversational"  # conversational | mcq | coding
+    num_questions: int = 5
+    use_llm: bool = False
+
+
+class InterviewSessionCreate(BaseModel):
+    job_id: int
+    difficulty: str = "Mixed"  # Basic | Intermediate | Advanced | Mixed
+    interview_mode: str = "conversational"  # conversational | mcq | coding
+    num_questions: int = 5
+    use_llm: bool = False
+
+
+class InterviewTurnOut(BaseModel):
+    turn_id: int
+    question_index: int
+    question_type: str = "conversational"
+    category: str
+    difficulty_level: str
+    response_time: str
+    question_text: str
+    expected_topics: List[str] = []
+    options: List[dict] = []
+    starter_code: Optional[str] = None
+    sample_cases: List[dict] = []
+    candidate_answer: Optional[str] = None
+    score: Optional[float] = None
+    technical_accuracy: Optional[float] = None
+    clarity_score: Optional[float] = None
+    depth_score: Optional[float] = None
+    feedback: Optional[str] = None
+    missed_concepts: List[str] = []
+    follow_up_question: Optional[str] = None
+    correct_option: Optional[str] = None
+    execution_result: Optional[dict] = None
+    scoring_engine: Optional[str] = None
+    answered_at: Optional[datetime] = None
+
+
+class RunCodeIn(BaseModel):
+    turn_id: Optional[int] = None
+    code: str
+
+
+class RunCodeOut(BaseModel):
+    passed_count: int
+    total_count: int
+    results: List[dict] = []
+    syntax_error: Optional[str] = None
+    security_error: Optional[str] = None
+
+
+class InterviewSessionDetailOut(BaseModel):
+    report: InterviewReportOut
+    turns: List[InterviewTurnOut] = []
+
+
+class InterviewAnswerIn(BaseModel):
+    turn_id: Optional[int] = None
+    question_index: Optional[int] = None
+    answer_text: str
+    use_llm: bool = True
+
+
+class InterviewAnswerOut(BaseModel):
+    turn: InterviewTurnOut
+    session_completed: bool
+    report: Optional[InterviewReportOut] = None
+
+
+class InterviewAnalyticsSummaryOut(BaseModel):
+    total_sessions: int
+    completed_sessions: int
+    in_progress_sessions: int
+    avg_overall_score: float
+    avg_technical_score: float
+    avg_communication_score: float
+    avg_problem_solving_score: float
+    readiness_breakdown: dict = {}
+    difficulty_breakdown: dict = {}
+    role_breakdown: List[dict] = []
+    recent_records: List[dict] = []
+
+
+# =========================================================================
+# Milestone 3: Multi-Provider ATS Integrations & Sync Audit Trail
+# =========================================================================
+
+class ATSProviderInfo(BaseModel):
+    id: str
+    name: str
+    auth_type: str
+    supported_events: List[str] = []
+    description: str
+
+
+class ATSConnectionCreate(BaseModel):
+    provider: str  # greenhouse | lever | workday | zoho_recruit | custom_webhook | internal_ats
+    display_name: str
+    webhook_url: Optional[str] = None
+    api_key: Optional[str] = None
+    auto_sync_after_interview: bool = True
+
+
+class ATSConnectionOut(BaseModel):
+    connection_id: int
+    organization: str
+    provider: str
+    display_name: str
+    webhook_url: Optional[str] = None
+    api_key_masked: Optional[str] = None
+    auto_sync_after_interview: bool = True
+    is_active: bool = True
+    last_synced_at: Optional[datetime] = None
+    created_at: Optional[datetime] = None
+
+
+class ATSImportCandidateIn(BaseModel):
+    provider: str = "internal_ats"
+    name: str
+    email: str
+    phone: str = ""
+    skills: str = ""
+    experience: str = "Entry Level / Fresher"
+    education: str = ""
+    resume_text: str = ""
+    job_id: Optional[int] = None
+    external_record_id: Optional[str] = None
+    connection_id: Optional[int] = None
+
+
+class ATSWebhookStatusIn(BaseModel):
+    provider: str = "greenhouse"
+    match_id: Optional[int] = None
+    candidate_email: Optional[str] = None
+    job_id: Optional[int] = None
+    new_status: str
+    external_record_id: Optional[str] = None
+    notes: str = ""
+
+
+class ATSSyncLogOut(BaseModel):
+    log_id: int
+    connection_id: Optional[int] = None
+    organization: str
+    direction: str
+    provider: str
+    event_type: str
+    job_id: Optional[int] = None
+    candidate_id: Optional[int] = None
+    match_id: Optional[int] = None
+    external_record_id: Optional[str] = None
+    status: str
+    payload_summary: Optional[str] = None
+    response_message: Optional[str] = None
+    created_at: Optional[datetime] = None

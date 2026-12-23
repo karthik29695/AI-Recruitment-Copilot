@@ -20,6 +20,8 @@ AI_ROUTE_MARKERS = (
     "/evaluate",
     "/skill-gap",
     "/generate-questions",
+    "/interview/questions/generate",
+    "/answer",
     "/upload_jd",
     "/upload_resume",
     "/apply",
