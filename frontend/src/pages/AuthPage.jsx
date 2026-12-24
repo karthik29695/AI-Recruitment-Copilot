@@ -13,11 +13,6 @@ import {
   ArrowRight,
   CheckCircle2,
   AlertCircle,
-  KeyRound,
-  FileText,
-  Cpu,
-  GitCompare,
-  ListChecks,
   Eye,
   EyeOff,
 } from 'lucide-react';
@@ -26,56 +21,23 @@ const ROLES = [
   {
     id: 'admin',
     title: 'Admin',
-    subtitle: 'Job posting, candidate ranking & approvals',
-    contextText: 'Manage organizational requisitions, evaluate rankings, and issue hiring approvals.',
+    contextText: 'Manage organizational requisitions, candidate rankings, and hiring approvals.',
     icon: ShieldCheck,
     demoEmail: 'hr@infosys.com',
-    demoName: 'Deepika Sharma',
   },
   {
     id: 'recruiter',
     title: 'Talent Recruiter',
-    subtitle: 'Resume parsing, matching & ranking',
-    contextText: 'Parse resumes, manage active requisitions, and review AI-scored candidate dossiers.',
+    contextText: 'Parse resumes, manage requisitions, and review scored candidate dossiers.',
     icon: Briefcase,
     demoEmail: 'recruiter@infosys.com',
-    demoName: 'Arun Kumar',
   },
   {
     id: 'candidate',
     title: 'Job Candidate',
-    subtitle: 'Application profiling & AI simulation',
-    contextText: 'Upload your resume, verify extracted skills, and apply to open requisitions.',
+    contextText: 'Manage your resume profile, browse open roles, and take assessments.',
     icon: UserCheck,
     demoEmail: 'candidate@gmail.com',
-    demoName: 'Sarah Johnson',
-  },
-];
-
-const WORKFLOW_STEPS = [
-  {
-    step: '01',
-    title: 'Resume uploaded',
-    detail: 'Structured PDF & DOCX ingestion',
-    icon: FileText,
-  },
-  {
-    step: '02',
-    title: 'AI analysis',
-    detail: 'Skill ontology normalization & profiling',
-    icon: Cpu,
-  },
-  {
-    step: '03',
-    title: 'Candidate matching',
-    detail: 'Semantic vector & competency scoring',
-    icon: GitCompare,
-  },
-  {
-    step: '04',
-    title: 'Shortlisting',
-    detail: 'Ranked dossiers & tailored interview prep',
-    icon: ListChecks,
   },
 ];
 
@@ -147,7 +109,7 @@ export default function AuthPage() {
           company_or_institution: organization,
           phone,
         });
-        setSuccessMsg('Account created successfully! Redirecting...');
+        setSuccessMsg('Account created successfully. Redirecting...');
       }
     } catch (err) {
       setError(err.message || 'Authentication failed. Please check your credentials.');
@@ -157,106 +119,72 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-white">
-      {/* Left Brand & Workflow Panel (~42% width on desktop) */}
-      <section className="lg:w-[42%] bg-[#111827] text-white px-6 py-8 sm:px-10 lg:px-12 lg:py-12 flex flex-col justify-between relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
-        {/* Subtle structural grid lines */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.06]"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)',
-            backgroundSize: '48px 48px',
-          }}
-        />
-
-        <div className="relative z-10 space-y-10">
-          {/* Logo & Product Name */}
-          <BrandMark dark />
-
-          {/* Headline & Supporting Text */}
-          <div className="space-y-3 max-w-md">
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-blue-400">
-              Enterprise Talent Intelligence
-            </p>
-            <h1 className="text-[26px] sm:text-[30px] font-semibold tracking-tight leading-[1.2] text-white">
-              Better hiring starts with better intelligence.
-            </h1>
-            <p className="text-[13px] sm:text-[14px] text-slate-400 leading-relaxed">
-              Unify resume parsing, competency gap analysis, semantic candidate ranking, and hiring approvals in a single structured workspace.
-            </p>
-          </div>
+    <div className="min-h-screen bg-[#EAF1F4] flex flex-col items-center justify-center px-4 py-10 sm:px-6">
+      <div className="w-full max-w-[440px] space-y-6">
+        {/* Compact Brand Header */}
+        <div className="flex flex-col items-center text-center space-y-2">
+          <BrandMark />
+          <p className="text-[13px] text-[#657780] max-w-[320px] leading-relaxed">
+            Structured resume profiling, semantic matching, assessments, and hiring workflows.
+          </p>
         </div>
 
-        {/* Minimal Recruitment Workflow Visualization */}
-        <div className="relative z-10 mt-10 lg:mt-12">
-          <div className="rounded-[12px] border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
-            <div className="flex items-center justify-between pb-3 mb-3.5 border-b border-slate-800">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Screening Pipeline
-              </span>
-              <span className="text-[11px] font-medium text-blue-400">
-                End-to-end intelligence
-              </span>
+        {/* Main White Auth Surface */}
+        <div className="bg-white border border-[#DCE5E9] rounded-[12px] p-6 sm:p-7 space-y-5 shadow-subtle">
+          {/* Heading + Sign In / Sign Up Mode Tabs */}
+          <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#DCE5E9]">
+            <div className="min-w-0">
+              <h1 className="text-[19px] font-semibold text-[#20313B] tracking-tight">
+                {mode === 'login' ? 'Sign in' : 'Create account'}
+              </h1>
+              <p className="text-[12px] text-[#657780] mt-0.5 leading-snug">
+                {activeRoleConfig.contextText}
+              </p>
             </div>
 
-            <div className="space-y-3">
-              {WORKFLOW_STEPS.map((item, idx) => {
-                const StepIcon = item.icon;
-                const isLast = idx === WORKFLOW_STEPS.length - 1;
-                return (
-                  <div key={item.step} className="relative flex items-start gap-3">
-                    {!isLast && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute left-[15px] top-8 bottom-[-12px] w-px bg-slate-800"
-                      />
-                    )}
-                    <div className="w-8 h-8 rounded-[8px] bg-slate-800/90 border border-slate-700/80 flex items-center justify-center flex-shrink-0 text-blue-400">
-                      <StepIcon className="w-4 h-4" strokeWidth={1.75} />
-                    </div>
-                    <div className="min-w-0 flex-1 pt-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-mono text-slate-500">
-                          {item.step}
-                        </span>
-                        <span className="text-[13px] font-medium text-slate-100">
-                          {item.title}
-                        </span>
-                      </div>
-                      <p className="text-[12px] text-slate-400 mt-0.5">
-                        {item.detail}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="inline-flex items-center bg-[#F7F9FA] p-0.5 rounded-[8px] border border-[#DCE5E9] flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setEmail('');
+                  setPassword('');
+                  setError(null);
+                }}
+                className={`px-2.5 py-1 text-[12px] font-medium rounded-[6px] transition-colors ${
+                  mode === 'login'
+                    ? 'bg-white text-[#176B87] shadow-subtle'
+                    : 'text-[#657780] hover:text-[#20313B]'
+                }`}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('signup');
+                  setEmail('');
+                  setPassword('');
+                  setError(null);
+                }}
+                className={`px-2.5 py-1 text-[12px] font-medium rounded-[6px] transition-colors ${
+                  mode === 'signup'
+                    ? 'bg-white text-[#176B87] shadow-subtle'
+                    : 'text-[#657780] hover:text-[#20313B]'
+                }`}
+              >
+                Sign Up
+              </button>
             </div>
           </div>
-        </div>
-      </section>
 
-      {/* Right Authentication Form Panel (~58% width on desktop) */}
-      <section className="lg:w-[58%] bg-[#F8FAFC] flex items-center justify-center px-5 py-10 sm:px-10 lg:px-14">
-        <div className="w-full max-w-[440px] space-y-6">
-          {/* Welcome Header */}
+          {/* Compact Segmented Role Selector */}
           <div className="space-y-1.5">
-            <h2 className="text-[24px] sm:text-[26px] font-semibold text-[#111827] tracking-tight">
-              {mode === 'login' ? 'Sign in to your workspace' : 'Create your account'}
-            </h2>
-            <p className="text-[13px] text-[#64748B] leading-relaxed">
-              {activeRoleConfig.contextText}
-            </p>
-          </div>
-
-          {/* Segmented Role Selector */}
-          <div className="space-y-2">
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#657780]">
               Workspace Role
             </label>
             <div
-              className="grid grid-cols-3 gap-1.5 p-1 bg-[#F1F5F9] border border-[#E2E8F0] rounded-[10px]"
+              className="grid grid-cols-3 gap-1 p-1 bg-[#F7F9FA] border border-[#DCE5E9] rounded-[8px]"
               role="tablist"
               aria-label="Select Role"
             >
@@ -270,15 +198,15 @@ export default function AuthPage() {
                     role="tab"
                     aria-selected={isSelected}
                     onClick={() => handleRoleSelect(role.id)}
-                    className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-[8px] text-[12px] font-medium transition-all ${
+                    className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-[6px] text-[12px] font-medium transition-colors ${
                       isSelected
-                        ? 'bg-white text-[#111827] border border-[#E2E8F0] shadow-xs'
-                        : 'text-[#64748B] hover:text-[#111827] border border-transparent'
+                        ? 'bg-[#EAF1F4] text-[#176B87]'
+                        : 'text-[#657780] hover:text-[#20313B]'
                     }`}
                   >
                     <Icon
                       className={`w-3.5 h-3.5 flex-shrink-0 ${
-                        isSelected ? 'text-[#2563EB]' : 'text-[#94A3B8]'
+                        isSelected ? 'text-[#176B87]' : 'text-[#91A0A8]'
                       }`}
                       strokeWidth={1.75}
                     />
@@ -289,325 +217,231 @@ export default function AuthPage() {
             </div>
           </div>
 
-          {/* Auth Form Surface */}
-          <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-6 space-y-5">
-            {/* Sign In / Sign Up Mode Tabs */}
-            <div className="flex items-center border-b border-[#E2E8F0] -mx-6 px-6 pb-3.5 justify-between">
-              <div className="flex items-center gap-2">
-                <activeRoleConfig.icon
-                  className="w-4 h-4 text-[#2563EB]"
-                  strokeWidth={1.75}
-                />
-                <span className="text-[13px] font-semibold text-[#111827]">
-                  {activeRoleConfig.title}{' '}
-                  {mode === 'login' ? 'Sign In' : 'Registration'}
-                </span>
-              </div>
+          {/* Feedback Alerts */}
+          {error && (
+            <div className="p-3 rounded-[8px] bg-[#F9EBEB] border border-[#E7CACA] text-[#C45D5D] flex items-start gap-2 text-[12px]">
+              <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
 
-              <div className="inline-flex items-center bg-[#F1F5F9] p-0.5 rounded-[8px] border border-[#E2E8F0]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode('login');
-                    setEmail('');
-                    setPassword('');
-                    setError(null);
-                  }}
-                  className={`px-2.5 py-1 text-[12px] font-medium rounded-[6px] transition-colors ${
-                    mode === 'login'
-                      ? 'bg-white text-[#111827] shadow-xs'
-                      : 'text-[#64748B] hover:text-[#111827]'
-                  }`}
-                >
-                  Sign In
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode('signup');
-                    setEmail('');
-                    setPassword('');
-                    setError(null);
-                  }}
-                  className={`px-2.5 py-1 text-[12px] font-medium rounded-[6px] transition-colors ${
-                    mode === 'signup'
-                      ? 'bg-white text-[#111827] shadow-xs'
-                      : 'text-[#64748B] hover:text-[#111827]'
-                  }`}
-                >
-                  Sign Up
-                </button>
+          {successMsg && (
+            <div className="p-3 rounded-[8px] bg-[#E8F4F0] border border-[#CBE4DC] text-[#25836D] flex items-start gap-2 text-[12px]">
+              <CheckCircle2 className="w-4 h-4 mt-0.5 flex-shrink-0" />
+              <span>{successMsg}</span>
+            </div>
+          )}
+
+          <form
+            key={`${selectedRole}-${mode}`}
+            onSubmit={handleSubmit}
+            autoComplete="off"
+            className="space-y-4"
+          >
+            {/* Offscreen dummy inputs to catch aggressive browser autofill */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                top: '-9999px',
+                left: '-9999px',
+                width: '1px',
+                height: '1px',
+                opacity: 0,
+                pointerEvents: 'none',
+              }}
+            >
+              <input type="text" name="fake_username_remember" tabIndex={-1} autoComplete="off" />
+              <input type="password" name="fake_password_remember" tabIndex={-1} autoComplete="off" />
+            </div>
+
+            {mode === 'signup' && (
+              <div>
+                <label className="rc-label">
+                  Full Name <span className="text-[#C45D5D]">*</span>
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#91A0A8]">
+                    <UserIcon className="w-4 h-4" strokeWidth={1.75} />
+                  </div>
+                  <input
+                    type="text"
+                    required
+                    autoComplete="name"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder={selectedRole === 'candidate' ? 'Sarah Johnson' : 'Arun Kumar'}
+                    className="rc-input h-10 pl-9"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div>
+              <label className="rc-label">
+                Email Address <span className="text-[#C45D5D]">*</span>
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#91A0A8]">
+                  <Mail className="w-4 h-4" strokeWidth={1.75} />
+                </div>
+                <input
+                  type="email"
+                  name={`auth_user_email_${selectedRole}`}
+                  id={`auth_user_email_${selectedRole}`}
+                  required
+                  autoComplete="off"
+                  readOnly
+                  onFocus={(e) => e.target.removeAttribute('readonly')}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="user@domain.com"
+                  className="rc-input h-10 pl-9"
+                />
               </div>
             </div>
 
-            {/* Feedback Alerts */}
-            {error && (
-              <div className="p-3 rounded-[8px] bg-red-50 border border-red-200 text-[#DC2626] flex items-start gap-2 text-[12px]">
-                <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            {successMsg && (
-              <div className="p-3 rounded-[8px] bg-emerald-50 border border-emerald-200 text-[#059669] flex items-start gap-2 text-[12px]">
-                <CheckCircle2 className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                <span>{successMsg}</span>
-              </div>
-            )}
-
-            <form
-              key={`${selectedRole}-${mode}`}
-              onSubmit={handleSubmit}
-              autoComplete="off"
-              className="space-y-4"
-            >
-              {/* Offscreen dummy inputs to catch aggressive browser autofill */}
-              <div
-                aria-hidden="true"
-                style={{
-                  position: 'absolute',
-                  top: '-9999px',
-                  left: '-9999px',
-                  width: '1px',
-                  height: '1px',
-                  opacity: 0,
-                  pointerEvents: 'none',
-                }}
-              >
+            <div>
+              <label className="rc-label">
+                Password <span className="text-[#C45D5D]">*</span>
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#91A0A8]">
+                  <Lock className="w-4 h-4" strokeWidth={1.75} />
+                </div>
                 <input
-                  type="text"
-                  name="fake_username_remember"
-                  tabIndex={-1}
-                  autoComplete="off"
+                  type={showPassword ? 'text' : passwordFocused || password ? 'password' : 'text'}
+                  name={`auth_user_password_${selectedRole}`}
+                  id={`auth_user_password_${selectedRole}`}
+                  required
+                  minLength={6}
+                  autoComplete="new-password"
+                  readOnly
+                  onFocus={(e) => {
+                    e.target.removeAttribute('readonly');
+                    setPasswordFocused(true);
+                  }}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter password"
+                  className="rc-input h-10 pl-9 pr-9"
                 />
-                <input
-                  type="password"
-                  name="fake_password_remember"
-                  tabIndex={-1}
-                  autoComplete="off"
-                />
-              </div>
-
-              {/* Full Name (Sign Up only) */}
-              {mode === 'signup' && (
-                <div>
-                  <label className="rc-label">
-                    Full Name <span className="text-[#DC2626]">*</span>
-                  </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#94A3B8]">
-                      <UserIcon className="w-4 h-4" strokeWidth={1.75} />
-                    </div>
-                    <input
-                      type="text"
-                      required
-                      autoComplete="name"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder={
-                        selectedRole === 'candidate'
-                          ? 'Sarah Johnson'
-                          : 'Arun Kumar'
-                      }
-                      className="rc-input pl-9"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Email Address */}
-              <div>
-                <label className="rc-label">
-                  Email Address <span className="text-[#DC2626]">*</span>
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#94A3B8]">
-                    <Mail className="w-4 h-4" strokeWidth={1.75} />
-                  </div>
-                  <input
-                    type="email"
-                    name={`auth_user_email_${selectedRole}`}
-                    id={`auth_user_email_${selectedRole}`}
-                    required
-                    autoComplete="off"
-                    readOnly
-                    onFocus={(e) => e.target.removeAttribute('readonly')}
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="user@domain.com"
-                    className="rc-input pl-9"
-                  />
-                </div>
-              </div>
-
-              {/* Password */}
-              <div>
-                <label className="rc-label">
-                  Password <span className="text-[#DC2626]">*</span>
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#94A3B8]">
-                    <Lock className="w-4 h-4" strokeWidth={1.75} />
-                  </div>
-                  <input
-                    type={
-                      showPassword
-                        ? 'text'
-                        : passwordFocused || password
-                        ? 'password'
-                        : 'text'
-                    }
-                    name={`auth_user_password_${selectedRole}`}
-                    id={`auth_user_password_${selectedRole}`}
-                    required
-                    minLength={6}
-                    autoComplete="new-password"
-                    readOnly
-                    onFocus={(e) => {
-                      e.target.removeAttribute('readonly');
-                      setPasswordFocused(true);
-                    }}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="rc-input pl-9 pr-9"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    tabIndex={-1}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-[#94A3B8] hover:text-[#64748B]"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="w-4 h-4" strokeWidth={1.75} />
-                    ) : (
-                      <Eye className="w-4 h-4" strokeWidth={1.75} />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* Organization / College & Phone (Sign Up only) */}
-              {mode === 'signup' && (
-                <>
-                  <div>
-                    <label className="rc-label">
-                      {selectedRole === 'candidate'
-                        ? 'University / College / Previous Employer'
-                        : 'Company & Department'}
-                      {selectedRole !== 'candidate' && (
-                        <span className="text-[#DC2626]"> *</span>
-                      )}
-                    </label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#94A3B8]">
-                        <Building className="w-4 h-4" strokeWidth={1.75} />
-                      </div>
-                      <input
-                        type="text"
-                        required={selectedRole !== 'candidate'}
-                        value={organization}
-                        onChange={(e) => setOrganization(e.target.value)}
-                        placeholder={
-                          selectedRole === 'candidate'
-                            ? 'IIT Madras / Infosys'
-                            : 'e.g. CMR, Infosys, Google'
-                        }
-                        className="rc-input pl-9"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="rc-label">
-                      Phone Number <span className="text-[#94A3B8] font-normal">(Optional)</span>
-                    </label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#94A3B8]">
-                        <Phone className="w-4 h-4" strokeWidth={1.75} />
-                      </div>
-                      <input
-                        type="tel"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="+91 98765 43210"
-                        className="rc-input pl-9"
-                      />
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {/* Primary Action */}
-              <div className="pt-1">
                 <button
-                  type="submit"
-                  disabled={loading}
-                  className="rc-btn-primary w-full h-10 text-[13px] font-semibold"
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  tabIndex={-1}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-[#91A0A8] hover:text-[#657780]"
                 >
-                  {loading ? (
-                    <span className="inline-flex items-center gap-2">
-                      <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      Processing...
-                    </span>
+                  {showPassword ? (
+                    <EyeOff className="w-4 h-4" strokeWidth={1.75} />
                   ) : (
-                    <>
-                      <span>
-                        {mode === 'login'
-                          ? `Sign In as ${activeRoleConfig.title}`
-                          : `Create ${activeRoleConfig.title} Account`}
-                      </span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
+                    <Eye className="w-4 h-4" strokeWidth={1.75} />
                   )}
                 </button>
               </div>
-            </form>
+            </div>
+
+            {mode === 'signup' && (
+              <>
+                <div>
+                  <label className="rc-label">
+                    {selectedRole === 'candidate'
+                      ? 'University / College / Previous Employer'
+                      : 'Company & Department'}
+                    {selectedRole !== 'candidate' && <span className="text-[#C45D5D]"> *</span>}
+                  </label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#91A0A8]">
+                      <Building className="w-4 h-4" strokeWidth={1.75} />
+                    </div>
+                    <input
+                      type="text"
+                      required={selectedRole !== 'candidate'}
+                      value={organization}
+                      onChange={(e) => setOrganization(e.target.value)}
+                      placeholder={selectedRole === 'candidate' ? 'IIT Madras / Infosys' : 'e.g. Infosys, Acme Corp'}
+                      className="rc-input h-10 pl-9"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="rc-label">
+                    Phone Number <span className="text-[#91A0A8] font-normal">(Optional)</span>
+                  </label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#91A0A8]">
+                      <Phone className="w-4 h-4" strokeWidth={1.75} />
+                    </div>
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="+91 98765 43210"
+                      className="rc-input h-10 pl-9"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="rc-btn-primary w-full h-10 text-[13px] font-medium"
+            >
+              {loading ? (
+                <span className="inline-flex items-center gap-2">
+                  <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  Processing...
+                </span>
+              ) : (
+                <>
+                  <span>
+                    {mode === 'login'
+                      ? `Sign in as ${activeRoleConfig.title}`
+                      : `Create ${activeRoleConfig.title} account`}
+                  </span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </form>
+        </div>
+
+        {/* Visually Secondary Compact Quick Demo Access */}
+        <div className="px-1 space-y-2">
+          <div className="flex items-center justify-between text-[11px] text-[#657780]">
+            <span className="font-medium uppercase tracking-wider">Demo accounts</span>
+            <span>
+              Password:{' '}
+              <code className="font-mono text-[#20313B] bg-white/80 px-1.5 py-0.5 rounded border border-[#DCE5E9]">
+                Password123!
+              </code>
+            </span>
           </div>
-
-          {/* Quick Demo Logins */}
-          <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-4 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#111827]">
-                <KeyRound className="w-3.5 h-3.5 text-[#2563EB]" strokeWidth={1.75} />
-                <span>Quick Demo Access</span>
-              </div>
-              <span className="text-[11px] text-[#64748B]">
-                Password:{' '}
-                <code className="px-1.5 py-0.5 rounded bg-[#F1F5F9] border border-[#E2E8F0] text-[#111827] font-mono text-[11px]">
-                  Password123!
-                </code>
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {ROLES.map((role) => {
-                const isSelected = selectedRole === role.id;
-                return (
-                  <button
-                    key={role.id}
-                    type="button"
-                    onClick={() => handleDemoFill(role)}
-                    className={`p-2.5 text-left rounded-[8px] border transition-colors ${
-                      isSelected
-                        ? 'border-blue-300 bg-[#EFF6FF]/60'
-                        : 'border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#CBD5E1] hover:bg-white'
-                    }`}
-                  >
-                    <div className="text-[12px] font-semibold text-[#111827]">
-                      {role.title}
-                    </div>
-                    <div className="text-[11px] text-[#64748B] truncate mt-0.5">
-                      {role.demoEmail}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {ROLES.map((role) => {
+              const isSelected = selectedRole === role.id;
+              return (
+                <button
+                  key={role.id}
+                  type="button"
+                  onClick={() => handleDemoFill(role)}
+                  className={`flex-1 min-w-[110px] py-1.5 px-2.5 text-center rounded-[8px] border text-[12px] font-medium transition-colors ${
+                    isSelected
+                      ? 'bg-white border-[#176B87]/40 text-[#176B87]'
+                      : 'bg-white/60 border-[#DCE5E9] text-[#657780] hover:bg-white hover:text-[#20313B]'
+                  }`}
+                >
+                  {role.title}
+                </button>
+              );
+            })}
           </div>
         </div>
-      </section>
+      </div>
     </div>
   );
 }

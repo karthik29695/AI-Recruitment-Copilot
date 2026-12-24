@@ -9,12 +9,9 @@ import VoiceScreeningReportCard from '../../components/VoiceScreeningReportCard'
 import RecruitmentAnalyticsDashboard from '../../components/RecruitmentAnalyticsDashboard';
 import AssessmentBuilderPanel from '../../components/AssessmentBuilderPanel';
 import AssessmentLeaderboardPanel from '../../components/AssessmentLeaderboardPanel';
-import { PipelineJourneyStepper, SystemStatusBar } from '../../components/AnalyticsCharts';
 import ATSIntegrationPanel from '../../components/ATSIntegrationPanel';
 import {
-  getAnalyticsOverviewApi,
   getCandidateConsolidatedReportApi,
-  getSystemStatusApi,
 } from '../../api/analytics';
 import { syncMatchToATSApi } from '../../api/ats';
 import {
@@ -44,7 +41,6 @@ import {
   AlertCircle,
   ChevronRight,
   UploadCloud,
-  Sparkles,
   FileUp,
   CheckCircle2,
   FolderGit2,
@@ -114,26 +110,12 @@ export default function RecruiterDashboard() {
   const [selectedJdFile, setSelectedJdFile] = useState(null);
   const [submittingJob, setSubmittingJob] = useState(false);
   const [postError, setPostError] = useState(null);
-  const [copilotOverview, setCopilotOverview] = useState(null);
-  const [systemStatus, setSystemStatus] = useState(null);
   const [downloadingReport, setDownloadingReport] = useState(false);
   const [assessmentSubTab, setAssessmentSubTab] = useState('builder'); // builder | leaderboard
 
   useEffect(() => {
     loadJobs();
-    loadCopilotTelemetry();
   }, []);
-
-  async function loadCopilotTelemetry() {
-    try {
-      const [ov, st] = await Promise.all([
-        getAnalyticsOverviewApi().catch(() => null),
-        getSystemStatusApi().catch(() => null),
-      ]);
-      if (ov) setCopilotOverview(ov);
-      if (st) setSystemStatus(st);
-    } catch {}
-  }
 
   async function handleExportCandidateReport(jobId, candidateId, candName) {
     setDownloadingReport(true);
@@ -496,8 +478,8 @@ export default function RecruiterDashboard() {
       navItems={navItems}
       activeTab={activeTab}
       onTabChange={handleTabChange}
-      pageTitle="Recruiter Workspace"
-      pageSubtitle={`Signed in as ${user?.full_name || 'Recruiter'} • Resume parsing, requisition management, candidate ranking & interview intelligence`}
+      pageTitle="Recruiter Dashboard"
+      pageSubtitle="Overview of your hiring activity and candidate pipeline."
       headerActions={
         <>
           <button
@@ -506,7 +488,7 @@ export default function RecruiterDashboard() {
             disabled={uploadingResume}
             className="rc-btn-secondary"
           >
-            <UploadCloud className="w-4 h-4 text-[#2563EB]" strokeWidth={1.75} />
+            <UploadCloud className="w-4 h-4 text-[#176B87]" strokeWidth={1.75} />
             <span>{uploadingResume ? 'Parsing Resume...' : 'Direct Resume Sourcing'}</span>
           </button>
 
@@ -532,25 +514,25 @@ export default function RecruiterDashboard() {
 
       {/* Resume Ingestion Feedback Banner */}
       {resumeUploadResult && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 text-[#111827] rounded-[12px] flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div className="p-4 bg-[#E8F4F0] border border-[#CBE4DC] text-[#20313B] rounded-[12px] flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div className="flex items-start gap-3">
-            <CheckCircle2 className="w-4 h-4 text-[#059669] flex-shrink-0 mt-0.5" />
+            <CheckCircle2 className="w-4 h-4 text-[#25836D] flex-shrink-0 mt-0.5" />
             <div>
-              <div className="font-semibold text-[13px] text-[#111827]">
+              <div className="font-semibold text-[13px] text-[#20313B]">
                 Resume Parsed Successfully: {resumeUploadResult.name}
               </div>
-              <p className="text-[12px] text-[#64748B] mt-0.5">
-                {resumeUploadResult.email} • {resumeUploadResult.phone} •{' '}
-                {resumeUploadResult.education} • {resumeUploadResult.experience}
+              <p className="text-[12px] text-[#657780] mt-0.5">
+                {resumeUploadResult.email} · {resumeUploadResult.phone} ·{' '}
+                {resumeUploadResult.education} · {resumeUploadResult.experience}
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-medium text-[#64748B]">
+                <span className="text-[11px] font-medium text-[#657780]">
                   Extracted Skills:
                 </span>
                 {resumeUploadResult.skills?.slice(0, 8).map((s, idx) => (
                   <span
                     key={idx}
-                    className="px-2 py-0.5 bg-white border border-emerald-200 rounded-[6px] text-[11px] font-medium text-[#059669]"
+                    className="px-2 py-0.5 bg-white border border-[#CBE4DC] rounded-[6px] text-[11px] font-medium text-[#25836D]"
                   >
                     {s}
                   </span>
@@ -559,13 +541,13 @@ export default function RecruiterDashboard() {
             </div>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            <span className="px-2.5 py-1 bg-white text-[#059669] rounded-[6px] text-[11px] font-semibold border border-emerald-200 tabular-nums">
+            <span className="px-2.5 py-1 bg-white text-[#25836D] rounded-[6px] text-[11px] font-semibold border border-[#CBE4DC] tabular-nums">
               {resumeUploadResult.extraction_accuracy}% Accuracy
             </span>
             <button
               type="button"
               onClick={() => setResumeUploadResult(null)}
-              className="p-1 rounded text-[#64748B] hover:text-[#111827]"
+              className="p-1 rounded text-[#657780] hover:text-[#20313B]"
               aria-label="Dismiss resume upload alert"
             >
               <X className="w-4 h-4" />
@@ -575,7 +557,7 @@ export default function RecruiterDashboard() {
       )}
 
       {resumeUploadError && (
-        <div className="p-3.5 bg-red-50 border border-red-200 text-[#DC2626] rounded-[10px] flex items-center justify-between gap-3">
+        <div className="p-3.5 bg-[#F9EBEB] border border-[#E7CACA] text-[#C45D5D] rounded-[10px] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-[13px]">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             <span>
@@ -585,7 +567,7 @@ export default function RecruiterDashboard() {
           <button
             type="button"
             onClick={() => setResumeUploadError(null)}
-            className="p-1 rounded hover:bg-red-100/60"
+            className="p-1 rounded hover:bg-black/5"
             aria-label="Dismiss error"
           >
             <X className="w-4 h-4" />
@@ -598,81 +580,74 @@ export default function RecruiterDashboard() {
       {/* ========================================================================= */}
       {activeTab === 'dashboard' && (
         <div className="space-y-6">
-          {/* Compact Single-Row Metrics */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="rc-card p-4">
+          {/* Compact Single-Row Metrics Strip */}
+          <div className="rc-metric-strip grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="px-5 py-4">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#64748B] uppercase tracking-wider">
+                <span className="text-[11px] font-medium text-[#657780] uppercase tracking-wider">
                   Active Requisitions
                 </span>
-                <Briefcase className="w-4 h-4 text-[#94A3B8]" strokeWidth={1.75} />
+                <Briefcase className="w-3.5 h-3.5 text-[#91A0A8]" strokeWidth={1.75} />
               </div>
-              <div className="text-[24px] font-semibold text-[#111827] mt-1.5 tabular-nums">
+              <div className="text-[24px] font-semibold text-[#20313B] mt-1 tabular-nums">
                 {loadingJobs ? '—' : jobs.length}
               </div>
-              <p className="text-[12px] text-[#64748B] mt-0.5">Managed open positions</p>
+              <p className="text-[12px] text-[#657780] mt-0.5">Managed open positions</p>
             </div>
 
-            <div className="rc-card p-4">
+            <div className="px-5 py-4">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#64748B] uppercase tracking-wider">
+                <span className="text-[11px] font-medium text-[#657780] uppercase tracking-wider">
                   Applicants Evaluated
                 </span>
-                <Users className="w-4 h-4 text-[#94A3B8]" strokeWidth={1.75} />
+                <Users className="w-3.5 h-3.5 text-[#91A0A8]" strokeWidth={1.75} />
               </div>
-              <div className="text-[24px] font-semibold text-[#111827] mt-1.5 tabular-nums">
+              <div className="text-[24px] font-semibold text-[#20313B] mt-1 tabular-nums">
                 {loadingJobs ? '—' : totalApplicantsCount}
               </div>
-              <p className="text-[12px] text-[#64748B] mt-0.5">Across active requisitions</p>
+              <p className="text-[12px] text-[#657780] mt-0.5">Across active requisitions</p>
             </div>
 
-            <div className="rc-card p-4">
+            <div className="px-5 py-4">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#64748B] uppercase tracking-wider">
+                <span className="text-[11px] font-medium text-[#657780] uppercase tracking-wider">
                   Screening Target
                 </span>
-                <CheckCircle2 className="w-4 h-4 text-[#94A3B8]" strokeWidth={1.75} />
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#91A0A8]" strokeWidth={1.75} />
               </div>
-              <div className="text-[24px] font-semibold text-[#111827] mt-1.5 tabular-nums">
+              <div className="text-[24px] font-semibold text-[#20313B] mt-1 tabular-nums">
                 ≥ 95%
               </div>
-              <p className="text-[12px] text-[#64748B] mt-0.5">Extraction accuracy benchmark</p>
+              <p className="text-[12px] text-[#657780] mt-0.5">Extraction accuracy benchmark</p>
             </div>
 
-            <div className="rc-card p-4">
+            <div className="px-5 py-4">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#64748B] uppercase tracking-wider">
+                <span className="text-[11px] font-medium text-[#657780] uppercase tracking-wider">
                   AI Matching Engine
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#059669]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#059669]" />
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#25836D]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#25836D]" />
                   Online
                 </span>
               </div>
-              <div className="text-[24px] font-semibold text-[#111827] mt-1.5">Active</div>
-              <p className="text-[12px] text-[#64748B] mt-0.5">Semantic Ontology Normalizer</p>
+              <div className="text-[24px] font-semibold text-[#20313B] mt-1">Active</div>
+              <p className="text-[12px] text-[#657780] mt-0.5">Semantic Ontology Normalizer</p>
             </div>
           </div>
-
-          {/* Live System Health & 11-Step End-to-End Pipeline Stepper */}
-          <SystemStatusBar status={systemStatus} />
-          <PipelineJourneyStepper
-            workflowCounts={copilotOverview?.workflow_counts || {}}
-            onNavigate={handleTabChange}
-          />
 
           {/* Operational Grid: Document Ingestion & Requisitions Table */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Direct Sourcing Panel (4 Cols) */}
-            <section className="lg:col-span-4 rc-panel p-5 space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
-                <h2 className="text-[15px] font-semibold text-[#111827] flex items-center gap-2">
-                  <UploadCloud className="w-4 h-4 text-[#2563EB]" strokeWidth={1.75} />
+            <section className="lg:col-span-4 rc-panel p-5 space-y-3.5">
+              <div className="flex items-center justify-between pb-3 border-b border-[#DCE5E9]">
+                <h2 className="text-[14px] font-semibold text-[#20313B] flex items-center gap-2">
+                  <UploadCloud className="w-4 h-4 text-[#176B87]" strokeWidth={1.75} />
                   <span>Direct Resume Sourcing</span>
                 </h2>
               </div>
-              <p className="text-[12px] text-[#64748B] leading-relaxed">
-                Ingest a candidate resume directly to extract contact information, technical skills, projects, and certifications.
+              <p className="text-[12px] text-[#657780] leading-relaxed">
+                Ingest a candidate resume directly to extract contact details, skills, projects, and certifications.
               </p>
 
               <div
@@ -691,19 +666,19 @@ export default function RecruiterDashboard() {
                     resumeInputRef.current?.click();
                   }
                 }}
-                className={`border border-dashed rounded-[10px] p-6 text-center cursor-pointer transition-colors ${
+                className={`border border-dashed rounded-[10px] px-5 py-6 text-center cursor-pointer transition-colors ${
                   isResumeDragOver
-                    ? 'border-[#2563EB] bg-[#EFF6FF]/60'
-                    : 'border-[#CBD5E1] bg-[#F8FAFC] hover:border-[#2563EB] hover:bg-[#EFF6FF]/30'
+                    ? 'border-[#176B87] bg-[#EAF1F4]/70'
+                    : 'border-[#C4D2D8] bg-[#F7F9FA] hover:border-[#176B87] hover:bg-[#EAF1F4]/40'
                 }`}
               >
-                <div className="w-9 h-9 rounded-[8px] bg-white border border-[#E2E8F0] text-[#64748B] flex items-center justify-center mx-auto mb-2.5">
+                <div className="w-8 h-8 rounded-[8px] bg-white border border-[#DCE5E9] text-[#657780] flex items-center justify-center mx-auto mb-2">
                   <FileText className="w-4 h-4" strokeWidth={1.75} />
                 </div>
-                <span className="text-[13px] font-medium text-[#111827] block">
+                <span className="text-[13px] font-medium text-[#20313B] block">
                   {uploadingResume ? 'Parsing document...' : 'Upload PDF or DOCX Resume'}
                 </span>
-                <span className="text-[11px] text-[#64748B] block mt-1">
+                <span className="text-[11px] text-[#657780] block mt-1">
                   Click to browse or drop file here
                 </span>
               </div>
@@ -711,19 +686,19 @@ export default function RecruiterDashboard() {
 
             {/* Active Job Requisitions Table (8 Cols) */}
             <section className="lg:col-span-8 rc-panel overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between gap-3">
+              <div className="px-5 py-3.5 border-b border-[#DCE5E9] flex items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-[15px] font-semibold text-[#111827]">
+                  <h2 className="text-[14px] font-semibold text-[#20313B]">
                     Active Job Requisitions
                   </h2>
-                  <p className="text-[12px] text-[#64748B]">
-                    Select a requisition to inspect ranked applicants and skill gap dossiers
+                  <p className="text-[12px] text-[#657780]">
+                    Select a requisition to inspect ranked applicants and dossiers
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleTabChange('jobs_posted')}
-                  className="text-[12px] font-medium text-[#2563EB] hover:text-[#1D4ED8] inline-flex items-center gap-1 flex-shrink-0"
+                  className="text-[12px] font-medium text-[#176B87] hover:text-[#10566F] inline-flex items-center gap-1 flex-shrink-0"
                 >
                   <span>View All ({jobs.length})</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -731,11 +706,11 @@ export default function RecruiterDashboard() {
               </div>
 
               {jobs.length === 0 ? (
-                <div className="py-10 px-6 text-center text-[13px] text-[#64748B]">
+                <div className="py-10 px-6 text-center text-[13px] text-[#657780]">
                   No job requisitions created yet. Click <strong>Post New Requisition</strong> to begin.
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto rc-scroll">
                   <table className="rc-table">
                     <thead>
                       <tr>
@@ -750,13 +725,13 @@ export default function RecruiterDashboard() {
                       {jobs.slice(0, 5).map((job) => (
                         <tr key={job.job_id}>
                           <td>
-                            <div className="font-medium text-[#111827]">{job.job_title}</div>
-                            <div className="text-[11px] text-[#64748B] truncate max-w-[260px] mt-0.5">
+                            <div className="font-medium text-[#20313B]">{job.job_title}</div>
+                            <div className="text-[11px] text-[#657780] truncate max-w-[260px] mt-0.5">
                               {job.required_skills}
                             </div>
                           </td>
                           <td>
-                            <span className="px-2 py-0.5 rounded-[6px] text-[11px] font-medium bg-[#F1F5F9] text-[#111827] border border-[#E2E8F0]">
+                            <span className="rc-tag">
                               {job.department || 'Engineering'}
                             </span>
                           </td>
@@ -776,7 +751,7 @@ export default function RecruiterDashboard() {
                               className="rc-btn-secondary h-8 px-2.5 text-[12px]"
                             >
                               <span>Review</span>
-                              <ChevronRight className="w-3.5 h-3.5 text-[#64748B]" />
+                              <ChevronRight className="w-3.5 h-3.5 text-[#657780]" />
                             </button>
                           </td>
                         </tr>
@@ -799,8 +774,8 @@ export default function RecruiterDashboard() {
             <div
               className={`p-3.5 rounded-[10px] text-[13px] flex items-center justify-between gap-3 border ${
                 jobNotification.type === 'success'
-                  ? 'bg-emerald-50 border-emerald-200 text-[#059669]'
-                  : 'bg-red-50 border-red-200 text-[#DC2626]'
+                  ? 'bg-[#E8F4F0] border-[#CBE4DC] text-[#25836D]'
+                  : 'bg-[#F9EBEB] border-[#E7CACA] text-[#C45D5D]'
               }`}
             >
               <div className="flex items-center gap-2 font-medium">
@@ -823,9 +798,9 @@ export default function RecruiterDashboard() {
           )}
 
           {/* Search, Filter, Create Toolbar */}
-          <div className="rc-panel p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="rc-panel px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#91A0A8] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder="Search requisitions by title or technical skills..."
@@ -836,16 +811,16 @@ export default function RecruiterDashboard() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+              <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
                 {departments.map((dept) => (
                   <button
                     key={dept}
                     type="button"
                     onClick={() => setDeptFilter(dept)}
-                    className={`px-3 py-1.5 rounded-[8px] text-[12px] font-medium whitespace-nowrap transition-colors ${
+                    className={`px-3 h-8 rounded-[8px] text-[12px] font-medium whitespace-nowrap transition-colors ${
                       deptFilter === dept
-                        ? 'bg-[#111827] text-white'
-                        : 'bg-[#F1F5F9] text-[#64748B] hover:text-[#111827] hover:bg-[#E2E8F0]/60'
+                        ? 'bg-[#EAF1F4] text-[#176B87] font-semibold'
+                        : 'text-[#657780] hover:text-[#20313B] hover:bg-[#F7F9FA]'
                     }`}
                   >
                     {dept}
@@ -856,9 +831,9 @@ export default function RecruiterDashboard() {
               <button
                 type="button"
                 onClick={() => setShowPostModal(true)}
-                className="rc-btn-primary flex-shrink-0"
+                className="rc-btn-primary h-8 text-[12px] flex-shrink-0"
               >
-                <PlusCircle className="w-4 h-4" />
+                <PlusCircle className="w-3.5 h-3.5" />
                 <span>Create Requisition</span>
               </button>
             </div>
@@ -866,17 +841,17 @@ export default function RecruiterDashboard() {
 
           {/* Requisitions Structured Table */}
           {loadingJobs ? (
-            <div className="rc-panel py-14 text-center text-[#64748B]">
-              <div className="w-6 h-6 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+            <div className="rc-panel py-14 text-center text-[#657780]">
+              <div className="w-6 h-6 border-2 border-[#176B87] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
               <p className="text-[13px] font-medium">Loading job requisitions...</p>
             </div>
           ) : filteredJobs.length === 0 ? (
             <div className="rc-panel p-12 text-center space-y-3">
-              <Briefcase className="w-8 h-8 text-[#94A3B8] mx-auto" strokeWidth={1.5} />
-              <h3 className="font-semibold text-[#111827] text-[15px]">
+              <Briefcase className="w-8 h-8 text-[#91A0A8] mx-auto" strokeWidth={1.5} />
+              <h3 className="font-semibold text-[#20313B] text-[15px]">
                 No Requisitions Found
               </h3>
-              <p className="text-[13px] text-[#64748B] max-w-md mx-auto">
+              <p className="text-[13px] text-[#657780] max-w-md mx-auto">
                 No active job requisitions match your criteria. Post a new JD or clear your search filter.
               </p>
               <button
@@ -890,11 +865,11 @@ export default function RecruiterDashboard() {
             </div>
           ) : (
             <div className="rc-panel overflow-hidden">
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto rc-scroll">
                 <table className="rc-table">
                   <thead>
                     <tr>
-                      <th className="min-w-[300px]">Job Title & Details</th>
+                      <th className="min-w-[300px]">Job Title &amp; Details</th>
                       <th>Department</th>
                       <th className="text-center">Applicants</th>
                       <th>Status</th>
@@ -911,8 +886,8 @@ export default function RecruiterDashboard() {
 
                       return (
                         <tr key={job.job_id} className="align-top">
-                          <td className="py-4">
-                            <div className="font-semibold text-[#111827] text-[14px] mb-1.5">
+                          <td className="py-3">
+                            <div className="font-semibold text-[#20313B] text-[13.5px] mb-1">
                               {job.job_title}
                             </div>
                             <ExpandableJobDetails
@@ -923,33 +898,33 @@ export default function RecruiterDashboard() {
                               experience={job.experience_required}
                             />
                           </td>
-                          <td className="py-4 whitespace-nowrap">
-                            <span className="px-2 py-0.5 rounded-[6px] text-[11px] font-medium bg-[#EFF6FF] text-[#1D4ED8] border border-blue-200">
+                          <td className="py-3 whitespace-nowrap">
+                            <span className="px-2 py-0.5 rounded-[6px] text-[11px] font-medium bg-[#EAF1F4] text-[#176B87] border border-[#DCE5E9]">
                               {job.department || 'Engineering'}
                             </span>
                           </td>
-                          <td className="py-4 text-center">
-                            <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-[6px] bg-[#F1F5F9] border border-[#E2E8F0] text-[12px] font-semibold text-[#111827] tabular-nums">
+                          <td className="py-3 text-center">
+                            <span className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-[6px] bg-[#F7F9FA] border border-[#DCE5E9] text-[12px] font-semibold text-[#20313B] tabular-nums">
                               {job.applicants_count}
                             </span>
                           </td>
-                          <td className="py-4 whitespace-nowrap">
+                          <td className="py-3 whitespace-nowrap">
                             <StatusBadge status="Active" />
                           </td>
-                          <td className="py-4 text-[12px] text-[#64748B] whitespace-nowrap">
+                          <td className="py-3 text-[12px] text-[#657780] whitespace-nowrap">
                             {job.created_at
                               ? new Date(job.created_at).toLocaleDateString()
                               : 'Recently'}
                           </td>
-                          <td className="py-4 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center justify-end gap-2">
+                          <td className="py-3 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center justify-end gap-1.5">
                               {confirmDeleteJobId === job.job_id ? (
-                                <div className="inline-flex items-center gap-1.5 bg-red-50 border border-red-200 px-2 py-1 rounded-[8px]">
+                                <div className="inline-flex items-center gap-1.5 bg-[#F9EBEB] border border-[#E7CACA] px-2 py-1 rounded-[8px]">
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteJob(job.job_id, job.job_title)}
                                     disabled={deletingJobId === job.job_id}
-                                    className="px-2 py-0.5 rounded-[6px] bg-[#DC2626] hover:bg-red-700 text-white text-[11px] font-medium transition-colors disabled:opacity-50"
+                                    className="px-2 py-0.5 rounded-[6px] bg-[#C45D5D] hover:bg-[#AD4B4B] text-white text-[11px] font-medium transition-colors disabled:opacity-50"
                                   >
                                     {deletingJobId === job.job_id ? 'Removing...' : 'Confirm'}
                                   </button>
@@ -957,7 +932,7 @@ export default function RecruiterDashboard() {
                                     type="button"
                                     onClick={() => setConfirmDeleteJobId(null)}
                                     disabled={deletingJobId === job.job_id}
-                                    className="px-2 py-0.5 rounded-[6px] bg-white hover:bg-[#F8FAFC] text-[#111827] border border-[#E2E8F0] text-[11px] font-medium"
+                                    className="px-2 py-0.5 rounded-[6px] bg-white hover:bg-[#F7F9FA] text-[#20313B] border border-[#DCE5E9] text-[11px] font-medium"
                                   >
                                     Cancel
                                   </button>
@@ -1004,18 +979,18 @@ export default function RecruiterDashboard() {
       {activeTab === 'applicants_matching' && (
         <div className="space-y-5">
           {/* Requisition Switcher Strip */}
-          <div className="rc-panel p-4 space-y-3">
+          <div className="rc-panel px-4 py-3 space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] flex items-center gap-1.5">
-                <Briefcase className="w-3.5 h-3.5 text-[#2563EB]" />
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#657780] flex items-center gap-1.5">
+                <Briefcase className="w-3.5 h-3.5 text-[#176B87]" />
                 Select Requisition ({jobs.length})
               </span>
             </div>
 
             {loadingJobs ? (
-              <div className="py-3 text-[12px] text-[#64748B]">Loading requisitions...</div>
+              <div className="py-2 text-[12px] text-[#657780]">Loading requisitions...</div>
             ) : jobs.length === 0 ? (
-              <div className="py-4 text-[13px] text-[#64748B]">
+              <div className="py-3 text-[13px] text-[#657780]">
                 No jobs posted yet. Click <strong>Post New Requisition</strong> to start.
               </div>
             ) : (
@@ -1027,23 +1002,23 @@ export default function RecruiterDashboard() {
                       key={job.job_id}
                       type="button"
                       onClick={() => setSelectedJobId(job.job_id)}
-                      className={`flex items-center gap-2.5 px-3.5 py-2 rounded-[8px] text-left border transition-colors flex-shrink-0 ${
+                      className={`flex items-center gap-2.5 px-3 py-2 rounded-[8px] text-left border transition-colors flex-shrink-0 ${
                         isActive
-                          ? 'bg-[#EFF6FF] border-[#2563EB] text-[#111827]'
-                          : 'bg-[#F8FAFC] hover:bg-white border-[#E2E8F0] text-[#64748B] hover:text-[#111827]'
+                          ? 'bg-[#EAF1F4] border-[#176B87] text-[#20313B]'
+                          : 'bg-[#F7F9FA] hover:bg-white border-[#DCE5E9] text-[#657780] hover:text-[#20313B]'
                       }`}
                     >
-                      <div
-                        className={`w-2 h-2 rounded-full flex-shrink-0 ${
-                          isActive ? 'bg-[#2563EB]' : 'bg-[#CBD5E1]'
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+                          isActive ? 'bg-[#FFAB80]' : 'bg-[#C4D2D8]'
                         }`}
                       />
                       <div>
-                        <div className="text-[12px] font-semibold text-[#111827]">
+                        <div className={`text-[12px] font-semibold ${isActive ? 'text-[#176B87]' : 'text-[#20313B]'}`}>
                           {job.job_title}
                         </div>
-                        <div className="text-[11px] text-[#64748B]">
-                          {job.department} • {job.applicants_count} applicants
+                        <div className="text-[11px] text-[#657780]">
+                          {job.department} · {job.applicants_count} applicants
                         </div>
                       </div>
                     </button>
@@ -1053,22 +1028,22 @@ export default function RecruiterDashboard() {
             )}
           </div>
 
-          {/* Active Requisition Summary Bar (Clean Light Surface) */}
+          {/* Active Requisition Summary Bar */}
           {activeJob && (
-            <div className="rc-panel p-5 flex flex-col md:flex-row md:items-start justify-between gap-5">
-              <div className="space-y-2 flex-1 min-w-0">
+            <div className="rc-panel px-5 py-4 flex flex-col md:flex-row md:items-start justify-between gap-5">
+              <div className="space-y-1.5 flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-2 py-0.5 rounded-[6px] bg-[#EFF6FF] text-[#1D4ED8] border border-blue-200 text-[11px] font-medium">
+                  <span className="px-2 py-0.5 rounded-[6px] bg-[#EAF1F4] text-[#176B87] border border-[#DCE5E9] text-[11px] font-medium">
                     {activeJob.department}
                   </span>
-                  <span className="text-[12px] text-[#64748B]">
-                    Experience Required:{' '}
-                    <strong className="font-medium text-[#111827]">
+                  <span className="text-[12px] text-[#657780]">
+                    Experience:{' '}
+                    <strong className="font-medium text-[#20313B]">
                       {activeJob.experience_required}
                     </strong>
                   </span>
                 </div>
-                <h2 className="text-[18px] font-semibold text-[#111827]">
+                <h2 className="text-[17px] font-semibold text-[#20313B]">
                   {activeJob.job_title}
                 </h2>
                 <ExpandableJobDetails
@@ -1086,15 +1061,15 @@ export default function RecruiterDashboard() {
                 />
               </div>
 
-              <div className="bg-[#F8FAFC] rounded-[10px] px-4 py-3 border border-[#E2E8F0] text-center min-w-[140px] flex-shrink-0">
-                <span className="text-[11px] font-medium text-[#64748B] block">
+              <div className="md:border-l md:border-[#DCE5E9] md:pl-5 pt-2 md:pt-0 text-left md:text-right min-w-[130px] flex-shrink-0">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-[#657780] block">
                   Evaluated Pool
                 </span>
-                <div className="text-[22px] font-semibold text-[#111827] mt-0.5 tabular-nums">
+                <div className="text-[24px] font-semibold text-[#20313B] mt-0.5 tabular-nums">
                   {candidates.length}
                 </div>
-                <span className="text-[11px] text-[#059669] font-medium">
-                  Ranked by AI Fit
+                <span className="text-[11px] text-[#25836D] font-medium">
+                  Ranked by Fit
                 </span>
               </div>
             </div>
@@ -1105,14 +1080,14 @@ export default function RecruiterDashboard() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Left Column (5 Cols): Ranked Candidates Table */}
               <div className="lg:col-span-5 rc-panel overflow-hidden">
-                <div className="px-4 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between gap-2 bg-[#F8FAFC]">
+                <div className="px-4 py-3 border-b border-[#DCE5E9] flex items-center justify-between gap-2 bg-[#F7F9FA]">
                   <div>
-                    <h3 className="font-semibold text-[#111827] text-[14px] flex items-center gap-2">
-                      <Users className="w-4 h-4 text-[#2563EB]" strokeWidth={1.75} />
+                    <h3 className="font-semibold text-[#20313B] text-[13px] flex items-center gap-2">
+                      <Users className="w-4 h-4 text-[#176B87]" strokeWidth={1.75} />
                       <span>Applicant Rankings ({candidates.length})</span>
                     </h3>
-                    <span className="text-[11px] text-[#64748B]">
-                      Sorted by AI Hiring Score
+                    <span className="text-[11px] text-[#657780]">
+                      Sorted by Hiring Score
                     </span>
                   </div>
                   {candidates.length > 0 && (
@@ -1122,8 +1097,8 @@ export default function RecruiterDashboard() {
                       disabled={evaluatingBatch}
                       className="rc-btn-secondary h-8 px-2.5 text-[12px]"
                     >
-                      <Sparkles
-                        className={`w-3.5 h-3.5 text-[#2563EB] ${
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 text-[#176B87] ${
                           evaluatingBatch ? 'animate-spin' : ''
                         }`}
                       />
@@ -1133,14 +1108,14 @@ export default function RecruiterDashboard() {
                 </div>
 
                 {loadingCandidates ? (
-                  <div className="py-12 text-center text-[12px] text-[#64748B]">
-                    <div className="w-6 h-6 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                  <div className="py-12 text-center text-[12px] text-[#657780]">
+                    <div className="w-6 h-6 border-2 border-[#176B87] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
                     Calculating semantic compatibility...
                   </div>
                 ) : candidates.length === 0 ? (
-                  <div className="py-10 px-5 text-center text-[#64748B] text-[12px] space-y-2">
-                    <AlertCircle className="w-6 h-6 text-[#94A3B8] mx-auto" />
-                    <p className="font-semibold text-[#111827] text-[13px]">
+                  <div className="py-10 px-5 text-center text-[#657780] text-[12px] space-y-2">
+                    <AlertCircle className="w-6 h-6 text-[#91A0A8] mx-auto" />
+                    <p className="font-semibold text-[#20313B] text-[13px]">
                       No applicants for this role yet
                     </p>
                     <p>
@@ -1148,7 +1123,7 @@ export default function RecruiterDashboard() {
                     </p>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
+                  <div className="overflow-x-auto rc-scroll">
                     <table className="rc-table">
                       <thead>
                         <tr>
@@ -1167,26 +1142,26 @@ export default function RecruiterDashboard() {
                               onClick={() => setSelectedCandidateId(cand.candidate_id)}
                               className={`cursor-pointer ${
                                 isSelected
-                                  ? 'bg-[#EFF6FF]/70 border-l-2 border-l-[#2563EB]'
+                                  ? 'bg-[#EAF1F4]/70 border-l-[3px] border-l-[#176B87]'
                                   : ''
                               }`}
                             >
-                              <td className="text-center px-2 font-semibold text-[#64748B] text-[12px] tabular-nums">
+                              <td className="text-center px-2 font-semibold text-[#657780] text-[12px] tabular-nums">
                                 {cand.rank || index + 1}
                               </td>
                               <td>
-                                <div className="font-semibold text-[#111827] text-[13px] leading-tight">
+                                <div className="font-semibold text-[#20313B] text-[13px] leading-tight">
                                   {cand.name}
                                 </div>
-                                <div className="text-[11px] text-[#64748B] truncate max-w-[160px]">
-                                  {cand.experience || 'N/A'} • {cand.resume_path || 'Resume.pdf'}
+                                <div className="text-[11px] text-[#657780] truncate max-w-[160px] mt-0.5">
+                                  {cand.experience || 'N/A'} · {cand.resume_path || 'Resume.pdf'}
                                 </div>
                                 {cand.key_skills?.length > 0 && (
-                                  <div className="mt-1.5 flex flex-wrap gap-1">
+                                  <div className="mt-1 flex flex-wrap gap-1">
                                     {cand.key_skills.slice(0, 3).map((skill, sIdx) => (
                                       <span
                                         key={sIdx}
-                                        className="px-1.5 py-0.5 bg-[#F1F5F9] border border-[#E2E8F0] rounded text-[10px] text-[#111827]"
+                                        className="px-1.5 py-0.5 bg-[#F7F9FA] border border-[#DCE5E9] rounded-[4px] text-[10px] text-[#20313B]"
                                       >
                                         {skill}
                                       </span>
@@ -1196,7 +1171,7 @@ export default function RecruiterDashboard() {
                               </td>
                               <td>
                                 <ScoreBar value={cand.match_score} />
-                                <div className="text-[10px] text-[#64748B] mt-1 tabular-nums">
+                                <div className="text-[10px] text-[#657780] mt-1 tabular-nums">
                                   Index: {cand.hiring_score}/100
                                 </div>
                               </td>
@@ -1215,35 +1190,35 @@ export default function RecruiterDashboard() {
               {/* Right Column (7 Cols): Candidate Evaluation Dossier */}
               <div className="lg:col-span-7 space-y-5">
                 {loadingAnalysis ? (
-                  <div className="rc-panel p-12 text-center text-[13px] text-[#64748B]">
-                    <div className="w-7 h-7 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-                    Loading candidate evaluation dossier & interview questions...
+                  <div className="rc-panel p-12 text-center text-[13px] text-[#657780]">
+                    <div className="w-7 h-7 border-2 border-[#176B87] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+                    Loading candidate evaluation dossier &amp; questions...
                   </div>
                 ) : !candidateAnalysis ? (
-                  <div className="rc-panel p-12 text-center text-[#64748B] text-[13px]">
+                  <div className="rc-panel p-12 text-center text-[#657780] text-[13px]">
                     Select an applicant from the rankings table to inspect resume details, skill matching, and tailored interview questions.
                   </div>
                 ) : (
                   <>
-                    {/* 1. Candidate Overview & Resume Information */}
-                    <section className="rc-panel p-6 space-y-5">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E2E8F0] gap-3">
+                    {/* 1. Candidate Assessment Header & Grouped Metrics */}
+                    <section className="rc-panel overflow-hidden">
+                      <div className="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#DCE5E9] gap-3">
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="text-[19px] font-semibold text-[#111827]">
+                            <h3 className="text-[18px] font-semibold text-[#20313B]">
                               {candidateAnalysis.candidate.name}
                             </h3>
-                            <span className="px-2.5 py-0.5 rounded-[6px] text-[11px] font-medium bg-[#EFF6FF] text-[#1D4ED8] border border-blue-200">
+                            <span className="px-2 py-0.5 rounded-[6px] text-[11px] font-medium bg-[#EAF1F4] text-[#176B87] border border-[#DCE5E9]">
                               {candidateAnalysis.recommendation}
                             </span>
                           </div>
-                          <p className="text-[12px] text-[#64748B] mt-1">
-                            {candidateAnalysis.candidate.email} •{' '}
+                          <p className="text-[12px] text-[#657780] mt-0.5">
+                            {candidateAnalysis.candidate.email} ·{' '}
                             {candidateAnalysis.candidate.phone || 'Phone not provided'}
                           </p>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 self-start">
+                        <div className="flex flex-wrap items-center gap-1.5 self-start">
                           {(() => {
                             const activeRow = candidates.find((c) => c.candidate_id === selectedCandidateId);
                             return activeRow?.match_id ? (
@@ -1253,7 +1228,7 @@ export default function RecruiterDashboard() {
                                 disabled={syncingAts}
                                 className="rc-btn-secondary h-8 px-2.5 text-[11px]"
                               >
-                                <Link2 className="w-3.5 h-3.5 text-[#2563EB]" />
+                                <Link2 className="w-3.5 h-3.5 text-[#176B87]" />
                                 <span>{syncingAts ? 'Syncing...' : 'Sync to ATS'}</span>
                               </button>
                             ) : null;
@@ -1271,7 +1246,7 @@ export default function RecruiterDashboard() {
                             className="rc-btn-secondary h-8 px-2.5 text-[11px]"
                             title="Download consolidated Candidate Evaluation Report (JSON)"
                           >
-                            <Download className="w-3.5 h-3.5 text-[#059669]" />
+                            <Download className="w-3.5 h-3.5 text-[#25836D]" />
                             <span>{downloadingReport ? '...' : 'Report'}</span>
                           </button>
                           <button
@@ -1280,11 +1255,11 @@ export default function RecruiterDashboard() {
                             className="rc-btn-secondary h-8 px-2.5 text-[11px]"
                             title="Print / Save dossier as PDF"
                           >
-                            <Printer className="w-3.5 h-3.5 text-[#64748B]" />
+                            <Printer className="w-3.5 h-3.5 text-[#657780]" />
                           </button>
-                          <div className="inline-flex items-center gap-2 bg-[#F8FAFC] px-3 py-1.5 rounded-[8px] border border-[#E2E8F0]">
-                            <FileText className="w-4 h-4 text-[#2563EB]" strokeWidth={1.75} />
-                            <span className="text-[12px] font-medium text-[#111827] truncate max-w-[180px]">
+                          <div className="inline-flex items-center gap-1.5 bg-[#F7F9FA] px-2.5 py-1.5 rounded-[8px] border border-[#DCE5E9]">
+                            <FileText className="w-3.5 h-3.5 text-[#176B87]" strokeWidth={1.75} />
+                            <span className="text-[11px] font-medium text-[#20313B] truncate max-w-[150px]">
                               {candidateAnalysis.candidate.resume_path || 'Resume.pdf'}
                             </span>
                           </div>
@@ -1292,7 +1267,7 @@ export default function RecruiterDashboard() {
                       </div>
 
                       {atsSyncNotice && (
-                        <div className="p-2.5 rounded-[8px] bg-[#EFF6FF] border border-blue-200 text-[12px] text-[#1D4ED8] flex items-center justify-between gap-2">
+                        <div className="mx-6 mt-4 px-3 py-2 rounded-[8px] bg-[#EAF1F4] border border-[#DCE5E9] text-[12px] text-[#176B87] flex items-center justify-between gap-2">
                           <span>{atsSyncNotice}</span>
                           <button type="button" onClick={() => setAtsSyncNotice(null)} className="text-current">
                             <X className="w-3.5 h-3.5" />
@@ -1300,205 +1275,201 @@ export default function RecruiterDashboard() {
                         </div>
                       )}
 
-                      {/* Matching Metrics Row */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div className="p-3 bg-[#F8FAFC] rounded-[10px] border border-[#E2E8F0]">
-                          <span className="text-[11px] text-[#64748B] block mb-1">
+                      {/* Grouped Computed Matching Metrics Strip */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#DCE5E9] border-b border-[#DCE5E9] bg-[#F7F9FA]/50">
+                        <div className="px-4 py-3">
+                          <span className="text-[11px] text-[#657780] block mb-1">
                             Compatibility
                           </span>
                           <ScoreBar value={candidateAnalysis.match_score} size="md" />
                         </div>
-                        <div className="p-3 bg-[#F8FAFC] rounded-[10px] border border-[#E2E8F0]">
-                          <span className="text-[11px] text-[#64748B] block">
+                        <div className="px-4 py-3">
+                          <span className="text-[11px] text-[#657780] block">
                             Hiring Score
                           </span>
-                          <div className="text-[16px] font-semibold text-[#111827] mt-0.5 tabular-nums">
+                          <div className="text-[16px] font-semibold text-[#20313B] mt-0.5 tabular-nums">
                             {candidateAnalysis.hiring_score}/100
                           </div>
                         </div>
-                        <div className="p-3 bg-[#F8FAFC] rounded-[10px] border border-[#E2E8F0]">
-                          <span className="text-[11px] text-[#64748B] block">
+                        <div className="px-4 py-3">
+                          <span className="text-[11px] text-[#657780] block">
                             Experience
                           </span>
-                          <div className="text-[14px] font-semibold text-[#111827] mt-1">
+                          <div className="text-[13px] font-semibold text-[#20313B] mt-1">
                             {candidateAnalysis.candidate.experience || 'N/A'}
                           </div>
                         </div>
-                        <div className="p-3 bg-[#F8FAFC] rounded-[10px] border border-[#E2E8F0]">
-                          <span className="text-[11px] text-[#64748B] block mb-1">
+                        <div className="px-4 py-3">
+                          <span className="text-[11px] text-[#657780] block mb-1">
                             Screening Status
                           </span>
                           <StatusBadge status={candidateAnalysis.status} />
                         </div>
                       </div>
 
-                      {/* Sub-metric Breakdown */}
+                      {/* Sub-metric Strip */}
                       {(candidateAnalysis.skill_match_score != null ||
                         candidateAnalysis.semantic_similarity != null) && (
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <div className="flex flex-wrap items-center divide-x divide-[#DCE5E9] px-6 py-2.5 border-b border-[#DCE5E9] text-[11px] text-[#657780]">
                           {candidateAnalysis.skill_match_score != null && (
-                            <div className="px-3 py-1.5 rounded-[8px] bg-[#F8FAFC] border border-[#E2E8F0] text-[11px] text-[#64748B] flex items-center justify-between">
-                              <span>Skill Match</span>
-                              <strong className="text-[#111827] tabular-nums">
-                                {candidateAnalysis.skill_match_score}%
-                              </strong>
-                            </div>
+                            <span className="pr-3.5 py-0.5">
+                              Skill Match <strong className="text-[#20313B] tabular-nums ml-1">{candidateAnalysis.skill_match_score}%</strong>
+                            </span>
                           )}
                           {candidateAnalysis.experience_match_score != null && (
-                            <div className="px-3 py-1.5 rounded-[8px] bg-[#F8FAFC] border border-[#E2E8F0] text-[11px] text-[#64748B] flex items-center justify-between">
-                              <span>Exp Match</span>
-                              <strong className="text-[#111827] tabular-nums">
-                                {candidateAnalysis.experience_match_score}%
-                              </strong>
-                            </div>
+                            <span className="px-3.5 py-0.5">
+                              Exp Match <strong className="text-[#20313B] tabular-nums ml-1">{candidateAnalysis.experience_match_score}%</strong>
+                            </span>
                           )}
                           {candidateAnalysis.semantic_similarity != null && (
-                            <div className="px-3 py-1.5 rounded-[8px] bg-[#F8FAFC] border border-[#E2E8F0] text-[11px] text-[#64748B] flex items-center justify-between">
-                              <span>Vector Fit</span>
-                              <strong className="text-[#111827] tabular-nums">
-                                {candidateAnalysis.semantic_similarity}%
-                              </strong>
-                            </div>
+                            <span className="px-3.5 py-0.5">
+                              Vector Fit <strong className="text-[#20313B] tabular-nums ml-1">{candidateAnalysis.semantic_similarity}%</strong>
+                            </span>
                           )}
                           {candidateAnalysis.scoring_engine && (
-                            <div className="px-3 py-1.5 rounded-[8px] bg-[#F1F5F9] border border-[#E2E8F0] text-[11px] text-[#64748B] font-medium truncate flex items-center justify-center">
+                            <span className="pl-3.5 py-0.5 text-[#91A0A8] truncate">
                               {candidateAnalysis.scoring_engine}
-                            </div>
+                            </span>
                           )}
                         </div>
                       )}
 
-                      {/* Education */}
-                      {candidateAnalysis.candidate.education && (
-                        <div className="flex items-center gap-2 text-[13px] text-[#111827] bg-[#F8FAFC] p-3 rounded-[8px] border border-[#E2E8F0]">
-                          <GraduationCap
-                            className="w-4 h-4 text-[#2563EB] flex-shrink-0"
-                            strokeWidth={1.75}
-                          />
-                          <span>
-                            <span className="text-[#64748B]">Education:</span>{' '}
-                            <span className="font-medium">
-                              {candidateAnalysis.candidate.education}
-                            </span>
+                      {/* Extracted Resume Facts */}
+                      <div className="px-6 py-5 divide-y divide-[#DCE5E9]">
+                        <div className="pb-2 flex items-center justify-between">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#657780]">
+                            Extracted Resume Facts
                           </span>
                         </div>
-                      )}
 
-                      {/* Certifications */}
-                      {candidateAnalysis.candidate.certifications && (
-                        <div className="bg-[#F8FAFC] p-3.5 rounded-[10px] border border-[#E2E8F0] space-y-2">
-                          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#64748B] uppercase tracking-wider">
-                            <BookmarkCheck className="w-3.5 h-3.5 text-[#2563EB]" />
-                            <span>Accredited Certifications</span>
+                        {candidateAnalysis.candidate.education && (
+                          <div className="py-3 flex items-center gap-2.5 text-[13px] text-[#20313B]">
+                            <GraduationCap
+                              className="w-4 h-4 text-[#176B87] flex-shrink-0"
+                              strokeWidth={1.75}
+                            />
+                            <span>
+                              <span className="text-[#657780]">Education:</span>{' '}
+                              <span className="font-medium">
+                                {candidateAnalysis.candidate.education}
+                              </span>
+                            </span>
                           </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {candidateAnalysis.candidate.certifications
-                              .split(';')
-                              .map((c, cIdx) => (
-                                <span
-                                  key={cIdx}
-                                  className="px-2 py-0.5 rounded-[6px] bg-white border border-[#E2E8F0] text-[#111827] text-[12px] font-medium"
-                                >
-                                  {c.trim()}
-                                </span>
-                              ))}
+                        )}
+
+                        {candidateAnalysis.candidate.certifications && (
+                          <div className="py-3.5 space-y-2">
+                            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#657780] uppercase tracking-wider">
+                              <BookmarkCheck className="w-3.5 h-3.5 text-[#176B87]" />
+                              <span>Accredited Certifications</span>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {candidateAnalysis.candidate.certifications
+                                .split(';')
+                                .map((c, cIdx) => (
+                                  <span
+                                    key={cIdx}
+                                    className="rc-tag"
+                                  >
+                                    {c.trim()}
+                                  </span>
+                                ))}
+                            </div>
                           </div>
-                        </div>
-                      )}
+                        )}
 
-                      {/* Portfolio Projects */}
-                      {candidateAnalysis.candidate.projects &&
-                        (() => {
-                          let projs = [];
-                          try {
-                            const parsed = JSON.parse(candidateAnalysis.candidate.projects);
-                            projs = Array.isArray(parsed) ? parsed : [parsed];
-                          } catch {
-                            projs = candidateAnalysis.candidate.projects
-                              .split(';')
-                              .map((p) => ({ title: p.trim(), link: null, highlights: [] }));
-                          }
+                        {candidateAnalysis.candidate.projects &&
+                          (() => {
+                            let projs = [];
+                            try {
+                              const parsed = JSON.parse(candidateAnalysis.candidate.projects);
+                              projs = Array.isArray(parsed) ? parsed : [parsed];
+                            } catch {
+                              projs = candidateAnalysis.candidate.projects
+                                .split(';')
+                                .map((p) => ({ title: p.trim(), link: null, highlights: [] }));
+                            }
 
-                          return (
-                            <div className="bg-[#F8FAFC] p-3.5 rounded-[10px] border border-[#E2E8F0] space-y-2.5">
-                              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#64748B] uppercase tracking-wider">
-                                <FolderGit2 className="w-3.5 h-3.5 text-[#2563EB]" />
-                                <span>Portfolio Projects ({projs.length})</span>
-                              </div>
-                              <div className="space-y-2">
-                                {projs.map((p, pIdx) => {
-                                  const isObj = typeof p === 'object' && p !== null;
-                                  const title = isObj ? p.title : p;
-                                  const link = isObj ? p.link : null;
-                                  const highlights = isObj
-                                    ? p.highlights || (p.description ? [p.description] : [])
-                                    : [];
+                            return (
+                              <div className="pt-3.5 space-y-2.5">
+                                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#657780] uppercase tracking-wider">
+                                  <FolderGit2 className="w-3.5 h-3.5 text-[#176B87]" />
+                                  <span>Portfolio Projects ({projs.length})</span>
+                                </div>
+                                <div className="divide-y divide-[#DCE5E9]">
+                                  {projs.map((p, pIdx) => {
+                                    const isObj = typeof p === 'object' && p !== null;
+                                    const title = isObj ? p.title : p;
+                                    const link = isObj ? p.link : null;
+                                    const highlights = isObj
+                                      ? p.highlights || (p.description ? [p.description] : [])
+                                      : [];
 
-                                  return (
-                                    <div
-                                      key={pIdx}
-                                      className="bg-white p-3 rounded-[8px] border border-[#E2E8F0] text-[12px] space-y-1.5"
-                                    >
-                                      <div className="flex items-start justify-between gap-2">
-                                        <span className="font-semibold text-[#111827]">
-                                          {title}
-                                        </span>
-                                        {link && (
-                                          <a
-                                            href={
-                                              link.startsWith('http')
-                                                ? link
-                                                : `https://${link}`
-                                            }
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="inline-flex items-center gap-1 text-[11px] text-[#111827] bg-[#F8FAFC] hover:bg-[#F1F5F9] px-2 py-0.5 rounded-[6px] border border-[#E2E8F0] font-medium transition-colors flex-shrink-0"
-                                          >
-                                            <Github className="w-3 h-3 text-[#64748B]" />
-                                            <span>Demo / Repo</span>
-                                            <ExternalLink className="w-2.5 h-2.5 text-[#94A3B8]" />
-                                          </a>
+                                    return (
+                                      <div
+                                        key={pIdx}
+                                        className="py-2.5 first:pt-0 last:pb-0 text-[12px] space-y-1"
+                                      >
+                                        <div className="flex items-start justify-between gap-2">
+                                          <span className="font-semibold text-[#20313B]">
+                                            {title}
+                                          </span>
+                                          {link && (
+                                            <a
+                                              href={
+                                                link.startsWith('http')
+                                                  ? link
+                                                  : `https://${link}`
+                                              }
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="inline-flex items-center gap-1 text-[11px] text-[#176B87] hover:text-[#10566F] font-medium flex-shrink-0"
+                                            >
+                                              <Github className="w-3 h-3" />
+                                              <span>Demo / Repo</span>
+                                              <ExternalLink className="w-2.5 h-2.5" />
+                                            </a>
+                                          )}
+                                        </div>
+                                        {highlights.length > 0 && (
+                                          <ul className="pl-4 space-y-0.5 text-[#657780] list-disc">
+                                            {highlights.slice(0, 3).map((h, hIdx) => (
+                                              <li key={hIdx} className="leading-relaxed">
+                                                {h}
+                                              </li>
+                                            ))}
+                                          </ul>
                                         )}
                                       </div>
-                                      {highlights.length > 0 && (
-                                        <ul className="pl-4 space-y-0.5 text-[#64748B] list-disc">
-                                          {highlights.slice(0, 3).map((h, hIdx) => (
-                                            <li key={hIdx} className="leading-relaxed">
-                                              {h}
-                                            </li>
-                                          ))}
-                                        </ul>
-                                      )}
-                                    </div>
-                                  );
-                                })}
+                                    );
+                                  })}
+                                </div>
                               </div>
-                            </div>
-                          );
-                        })()}
+                            );
+                          })()}
+                      </div>
                     </section>
 
-                    {/* 2. Skill Gap Analysis & AI Evaluation */}
-                    <section className="rc-panel p-6 space-y-4">
-                      <div className="flex items-center justify-between pb-3.5 border-b border-[#E2E8F0]">
-                        <h3 className="font-semibold text-[#111827] text-[15px] flex items-center gap-2">
-                          <Award className="w-4 h-4 text-[#2563EB]" strokeWidth={1.75} />
-                          <span>Competency & Skill Matching</span>
+                    {/* 2. Skill Gap Analysis & AI Observations */}
+                    <section className="rc-panel overflow-hidden">
+                      <div className="px-6 py-3.5 border-b border-[#DCE5E9] flex items-center justify-between">
+                        <h3 className="font-semibold text-[#20313B] text-[14px] flex items-center gap-2">
+                          <Award className="w-4 h-4 text-[#176B87]" strokeWidth={1.75} />
+                          <span>Competency &amp; Skill Assessment</span>
                         </h3>
-                        <span className="text-[12px] text-[#64748B]">
-                          Role: {candidateAnalysis.job_title}
+                        <span className="text-[12px] text-[#657780]">
+                          {candidateAnalysis.job_title}
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {/* Matched Competencies: subtle emerald */}
-                        <div className="p-4 rounded-[10px] bg-emerald-50/40 border border-emerald-200/80">
-                          <span className="text-[12px] font-semibold text-[#059669] flex items-center gap-1.5 mb-2.5">
+                      <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#DCE5E9] border-b border-[#DCE5E9]">
+                        <div className="px-6 py-4 bg-[#E8F4F0]/35">
+                          <span className="text-[12px] font-semibold text-[#25836D] flex items-center gap-1.5 mb-2.5">
                             <Check className="w-3.5 h-3.5" />
                             Matched Competencies ({candidateAnalysis.matched_skills.length})
                           </span>
                           {candidateAnalysis.matched_skills.length === 0 ? (
-                            <p className="text-[12px] text-[#64748B]">
+                            <p className="text-[12px] text-[#657780]">
                               No direct required skill matches.
                             </p>
                           ) : (
@@ -1506,7 +1477,7 @@ export default function RecruiterDashboard() {
                               {candidateAnalysis.matched_skills.map((skill, idx) => (
                                 <span
                                   key={idx}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-emerald-200 text-[#059669] rounded-[6px] text-[12px] font-medium"
+                                  className="px-2 py-0.5 bg-white border border-[#CBE4DC] text-[#25836D] rounded-[6px] text-[11px] font-medium"
                                 >
                                   {skill}
                                 </span>
@@ -1515,14 +1486,13 @@ export default function RecruiterDashboard() {
                           )}
                         </div>
 
-                        {/* Missing Competencies: subtle amber (never red errors) */}
-                        <div className="p-4 rounded-[10px] bg-amber-50/40 border border-amber-200/80">
-                          <span className="text-[12px] font-semibold text-[#D97706] flex items-center gap-1.5 mb-2.5">
+                        <div className="px-6 py-4 bg-[#FBF1E4]/40">
+                          <span className="text-[12px] font-semibold text-[#B77932] flex items-center gap-1.5 mb-2.5">
                             <AlertCircle className="w-3.5 h-3.5" />
                             Missing Competencies ({candidateAnalysis.missing_skills.length})
                           </span>
                           {candidateAnalysis.missing_skills.length === 0 ? (
-                            <p className="text-[12px] text-[#059669] font-medium">
+                            <p className="text-[12px] text-[#25836D] font-medium">
                               100% Skill Coverage — no gaps identified.
                             </p>
                           ) : (
@@ -1530,7 +1500,7 @@ export default function RecruiterDashboard() {
                               {candidateAnalysis.missing_skills.map((skill, idx) => (
                                 <span
                                   key={idx}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-amber-200 text-[#D97706] rounded-[6px] text-[12px] font-medium"
+                                  className="px-2 py-0.5 bg-white border border-[#EDD8BC] text-[#B77932] rounded-[6px] text-[11px] font-medium"
                                 >
                                   {skill}
                                 </span>
@@ -1540,18 +1510,18 @@ export default function RecruiterDashboard() {
                         </div>
                       </div>
 
-                      {/* AI-Generated Evaluation & Upskilling Panel */}
-                      <div className="bg-[#F8FAFC] p-4 rounded-[10px] border border-[#E2E8F0] space-y-3">
+                      {/* AI-Generated Observations */}
+                      <div className="px-6 py-5 border-l-[3px] border-l-[#176B87] space-y-3">
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 text-[12px] font-semibold text-[#111827]">
-                            <BookOpen className="w-4 h-4 text-[#2563EB]" strokeWidth={1.75} />
-                            <span>AI Evaluation & Upskilling Observations</span>
+                          <div className="flex items-center gap-2 text-[12px] font-semibold text-[#20313B]">
+                            <BookOpen className="w-4 h-4 text-[#176B87]" strokeWidth={1.75} />
+                            <span>AI Evaluation &amp; Upskilling Observations</span>
                           </div>
-                          <span className="text-[11px] font-medium text-[#64748B] bg-white px-2 py-0.5 rounded-[6px] border border-[#E2E8F0]">
-                            AI-generated analysis
+                          <span className="text-[10px] font-medium uppercase tracking-wider text-[#657780]">
+                            AI-generated observations
                           </span>
                         </div>
-                        <p className="text-[13px] text-[#64748B] leading-relaxed">
+                        <p className="text-[13px] text-[#657780] leading-relaxed">
                           {candidateAnalysis.recommendation_notes}
                         </p>
 
@@ -1560,41 +1530,41 @@ export default function RecruiterDashboard() {
                             {candidateAnalysis.learning_recommendations.map((lr, lIdx) => (
                               <div
                                 key={lIdx}
-                                className="p-3 rounded-[8px] bg-white border border-[#E2E8F0] text-[12px] space-y-1"
+                                className="p-3 rounded-[8px] bg-[#F7F9FA] border border-[#DCE5E9] text-[12px] space-y-1"
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="font-semibold text-[#1D4ED8]">
+                                  <span className="font-semibold text-[#176B87]">
                                     {lr.skill}
                                   </span>
                                   <span
-                                    className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
+                                    className={
                                       lr.priority === 'High'
-                                        ? 'bg-amber-50 text-[#D97706] border-amber-200'
-                                        : 'bg-[#F1F5F9] text-[#64748B] border-[#E2E8F0]'
-                                    }`}
+                                        ? 'rc-papaya-pill text-[10px]'
+                                        : 'px-1.5 py-0.5 rounded-[5px] text-[10px] font-medium bg-[#EAF1F4] text-[#657780] border border-[#DCE5E9]'
+                                    }
                                   >
                                     {lr.priority}
                                   </span>
                                 </div>
-                                <div className="font-medium text-[#111827] leading-snug">
+                                <div className="font-medium text-[#20313B] leading-snug">
                                   {lr.course_title}
                                 </div>
-                                <div className="text-[11px] text-[#64748B]">
+                                <div className="text-[11px] text-[#657780]">
                                   {lr.provider || 'Curated Track'}
-                                  {lr.estimated_duration ? ` • ${lr.estimated_duration}` : ''}
+                                  {lr.estimated_duration ? ` · ${lr.estimated_duration}` : ''}
                                 </div>
                               </div>
                             ))}
                           </div>
                         ) : (
                           candidateAnalysis.recommended_courses?.length > 0 && (
-                            <div className="flex flex-wrap gap-2 pt-1">
+                            <div className="flex flex-wrap gap-1.5 pt-1">
                               {candidateAnalysis.recommended_courses.map((course, cIdx) => (
                                 <span
                                   key={cIdx}
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-white border border-[#E2E8F0] text-[#111827] text-[12px] font-medium"
+                                  className="rc-tag bg-white gap-1.5 py-1"
                                 >
-                                  <BookOpen className="w-3 h-3 text-[#2563EB]" />
+                                  <BookOpen className="w-3 h-3 text-[#176B87]" />
                                   {course}
                                 </span>
                               ))}
@@ -1612,44 +1582,44 @@ export default function RecruiterDashboard() {
                       <VoiceScreeningReportCard report={candidateAnalysis.latest_voice_screening} />
                     )}
                     {candidateAnalysis.latest_official_assessment && (
-                      <section className="rc-panel p-5 space-y-2.5 border-blue-200">
-                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E2E8F0]">
-                          <h4 className="font-semibold text-[#111827] text-[14px] flex items-center gap-2">
-                            <Award className="w-4 h-4 text-[#2563EB]" />
+                      <section className="rc-panel p-5 space-y-2.5 border-l-[3px] border-l-[#FFAB80]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#DCE5E9]">
+                          <h4 className="font-semibold text-[#20313B] text-[14px] flex items-center gap-2">
+                            <Award className="w-4 h-4 text-[#176B87]" />
                             <span>Official Assessment Result — {candidateAnalysis.latest_official_assessment.title}</span>
                           </h4>
-                          <span className="text-[18px] font-bold text-[#2563EB] tabular-nums">
+                          <span className="text-[18px] font-semibold text-[#176B87] tabular-nums">
                             {candidateAnalysis.latest_official_assessment.overall_score}%
                           </span>
                         </div>
-                        <p className="text-[12px] text-[#475569]">{candidateAnalysis.latest_official_assessment.summary}</p>
-                        <div className="flex flex-wrap gap-2 text-[11px]">
+                        <p className="text-[12px] text-[#657780]">{candidateAnalysis.latest_official_assessment.summary}</p>
+                        <div className="flex flex-wrap gap-1.5 text-[11px]">
                           {candidateAnalysis.latest_official_assessment.mcq_score != null && (
-                            <span className="px-2 py-0.5 rounded bg-cyan-50 text-cyan-700 border border-cyan-200">MCQ: {candidateAnalysis.latest_official_assessment.mcq_score}%</span>
+                            <span className="px-2 py-0.5 rounded-[5px] bg-[#EAF1F4] text-[#176B87] border border-[#DCE5E9]">MCQ: {candidateAnalysis.latest_official_assessment.mcq_score}%</span>
                           )}
                           {candidateAnalysis.latest_official_assessment.voice_score != null && (
-                            <span className="px-2 py-0.5 rounded bg-purple-50 text-[#7C3AED] border border-purple-200">Voice: {candidateAnalysis.latest_official_assessment.voice_score}%</span>
+                            <span className="px-2 py-0.5 rounded-[5px] bg-[#FFF0E8] text-[#8C4422] border border-[#FFD6C0]">Voice: {candidateAnalysis.latest_official_assessment.voice_score}%</span>
                           )}
                           {candidateAnalysis.latest_official_assessment.coding_score != null && (
-                            <span className="px-2 py-0.5 rounded bg-emerald-50 text-[#059669] border border-emerald-200">Coding: {candidateAnalysis.latest_official_assessment.coding_score}%</span>
+                            <span className="px-2 py-0.5 rounded-[5px] bg-[#E8F4F0] text-[#25836D] border border-[#CBE4DC]">Coding: {candidateAnalysis.latest_official_assessment.coding_score}%</span>
                           )}
                           {candidateAnalysis.latest_official_assessment.written_score != null && (
-                            <span className="px-2 py-0.5 rounded bg-blue-50 text-[#1D4ED8] border border-blue-200">Written: {candidateAnalysis.latest_official_assessment.written_score}%</span>
+                            <span className="px-2 py-0.5 rounded-[5px] bg-[#F7F9FA] text-[#20313B] border border-[#C4D2D8]">Written: {candidateAnalysis.latest_official_assessment.written_score}%</span>
                           )}
                         </div>
                       </section>
                     )}
 
                     {/* 4. Role-Specific & Difficulty-Calibrated Interview Questions */}
-                    <section className="rc-panel p-6 space-y-4">
-                      <div className="flex flex-wrap items-center justify-between pb-3.5 border-b border-[#E2E8F0] gap-3">
+                    <section className="rc-panel overflow-hidden">
+                      <div className="px-6 py-4 flex flex-wrap items-center justify-between border-b border-[#DCE5E9] gap-3">
                         <div>
-                          <h3 className="font-semibold text-[#111827] text-[15px] flex items-center gap-2">
-                            <HelpCircle className="w-4 h-4 text-[#2563EB]" strokeWidth={1.75} />
+                          <h3 className="font-semibold text-[#20313B] text-[14px] flex items-center gap-2">
+                            <HelpCircle className="w-4 h-4 text-[#176B87]" strokeWidth={1.75} />
                             <span>Role-Specific Interview Questions</span>
                           </h3>
-                          <p className="text-[12px] text-[#64748B] mt-0.5">
-                            Tailored to {candidateAnalysis.job_title} and identified competency gaps
+                          <p className="text-[12px] text-[#657780] mt-0.5">
+                            Tailored to {candidateAnalysis.job_title} and competency gaps
                           </p>
                         </div>
 
@@ -1657,7 +1627,7 @@ export default function RecruiterDashboard() {
                           <select
                             value={questionDifficulty}
                             onChange={(e) => setQuestionDifficulty(e.target.value)}
-                            className="h-8 px-2 rounded-[8px] border border-[#E2E8F0] bg-white text-[12px] text-[#111827]"
+                            className="rc-input h-8 w-auto px-2 text-[12px]"
                             title="Target question difficulty"
                           >
                             <option value="Mixed">Mixed Difficulty</option>
@@ -1666,11 +1636,12 @@ export default function RecruiterDashboard() {
                             <option value="Advanced">Advanced</option>
                           </select>
 
-                          <label className="inline-flex items-center gap-1.5 text-[11px] text-[#475569] cursor-pointer px-2 py-1 rounded-[6px] bg-[#F8FAFC] border border-[#E2E8F0]">
+                          <label className="inline-flex items-center gap-1.5 text-[11px] text-[#657780] cursor-pointer px-2 py-1 rounded-[6px] bg-[#F7F9FA] border border-[#DCE5E9]">
                             <input
                               type="checkbox"
                               checked={questionUseLlm}
                               onChange={(e) => setQuestionUseLlm(e.target.checked)}
+                              className="accent-[#176B87]"
                             />
                             <span>AI Gen</span>
                           </label>
@@ -1691,28 +1662,25 @@ export default function RecruiterDashboard() {
                         </div>
                       </div>
 
-                      <div className="space-y-3">
+                      <div className="divide-y divide-[#DCE5E9]">
                         {candidateAnalysis.questions?.map((q, qIdx) => (
-                          <div
-                            key={qIdx}
-                            className="p-4 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0]"
-                          >
+                          <div key={qIdx} className="px-6 py-4">
                             <div className="flex items-start gap-3">
-                              <span className="w-6 h-6 rounded-[6px] bg-[#111827] text-white font-semibold text-[11px] flex items-center justify-center flex-shrink-0 mt-0.5 tabular-nums">
+                              <span className="w-6 h-6 rounded-[6px] bg-[#EAF1F4] text-[#176B87] border border-[#DCE5E9] font-semibold text-[11px] flex items-center justify-center flex-shrink-0 mt-0.5 tabular-nums">
                                 {qIdx + 1}
                               </span>
                               <div className="flex-1 min-w-0">
-                                <p className="text-[13px] font-medium text-[#111827] leading-snug">
+                                <p className="text-[13px] font-medium text-[#20313B] leading-snug">
                                   {q.question_text}
                                 </p>
-                                <div className="flex flex-wrap items-center gap-2 mt-2.5">
-                                  <span className="px-2 py-0.5 bg-[#EFF6FF] text-[#1D4ED8] rounded-[6px] text-[11px] font-medium border border-blue-200">
+                                <div className="flex flex-wrap items-center gap-2 mt-2">
+                                  <span className="px-2 py-0.5 bg-[#EAF1F4] text-[#176B87] rounded-[5px] text-[11px] font-medium">
                                     {q.category}
                                   </span>
-                                  <span className="px-2 py-0.5 bg-white text-[#64748B] rounded-[6px] text-[11px] font-medium border border-[#E2E8F0]">
+                                  <span className="px-2 py-0.5 bg-[#F7F9FA] text-[#657780] rounded-[5px] text-[11px] font-medium border border-[#DCE5E9]">
                                     Difficulty: {q.difficulty_level}
                                   </span>
-                                  <span className="text-[11px] text-[#64748B] flex items-center gap-1 ml-auto">
+                                  <span className="text-[11px] text-[#657780] flex items-center gap-1 ml-auto">
                                     <Clock className="w-3 h-3" />
                                     {q.response_time}
                                   </span>
@@ -1732,16 +1700,16 @@ export default function RecruiterDashboard() {
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 4: INTERVIEW ANALYTICS DATA STORAGE                                   */}
+      {/* TAB 4: ASSESSMENTS & LEADERBOARD                                          */}
       {/* ========================================================================= */}
       {activeTab === 'assessments' && (
         <div className="space-y-5">
-          <div className="flex items-center gap-1.5 bg-white p-1 rounded-[10px] border border-[#E2E8F0] w-fit">
+          <div className="inline-flex items-center gap-1 bg-white p-1 rounded-[10px] border border-[#DCE5E9]">
             <button
               type="button"
               onClick={() => setAssessmentSubTab('builder')}
-              className={`px-3.5 py-1.5 rounded-[7px] text-[12px] font-medium ${
-                assessmentSubTab === 'builder' ? 'bg-[#2563EB] text-white' : 'text-[#64748B] hover:bg-[#F8FAFC]'
+              className={`px-3.5 py-1.5 rounded-[7px] text-[12px] font-medium transition-colors ${
+                assessmentSubTab === 'builder' ? 'bg-[#EAF1F4] text-[#176B87] font-semibold' : 'text-[#657780] hover:bg-[#F7F9FA] hover:text-[#20313B]'
               }`}
             >
               Assessment Builder
@@ -1749,8 +1717,8 @@ export default function RecruiterDashboard() {
             <button
               type="button"
               onClick={() => setAssessmentSubTab('leaderboard')}
-              className={`px-3.5 py-1.5 rounded-[7px] text-[12px] font-medium ${
-                assessmentSubTab === 'leaderboard' ? 'bg-[#2563EB] text-white' : 'text-[#64748B] hover:bg-[#F8FAFC]'
+              className={`px-3.5 py-1.5 rounded-[7px] text-[12px] font-medium transition-colors ${
+                assessmentSubTab === 'leaderboard' ? 'bg-[#EAF1F4] text-[#176B87] font-semibold' : 'text-[#657780] hover:bg-[#F7F9FA] hover:text-[#20313B]'
               }`}
             >
               Ranked Leaderboard
@@ -1778,7 +1746,7 @@ export default function RecruiterDashboard() {
       {activeTab === 'interview_analytics' && <RecruitmentAnalyticsDashboard />}
 
       {/* ========================================================================= */}
-      {/* TAB 5: ATS INTEGRATIONS (GREENHOUSE, LEVER, WORKDAY, ZOHO RECRUIT)        */}
+      {/* TAB 5: ATS INTEGRATIONS                                                   */}
       {/* ========================================================================= */}
       {activeTab === 'ats_integrations' && (
         <ATSIntegrationPanel
@@ -1793,18 +1761,18 @@ export default function RecruiterDashboard() {
 
       {/* Modal for Uploading / Posting Job Description */}
       {showPostModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111827]/50">
-          <div className="bg-white rounded-[14px] max-w-xl w-full p-6 shadow-xl border border-[#E2E8F0] max-h-[90vh] overflow-y-auto rc-scroll">
-            <div className="flex items-center justify-between pb-4 border-b border-[#E2E8F0]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#20313B]/40">
+          <div className="bg-white rounded-[12px] max-w-xl w-full p-6 shadow-popover border border-[#DCE5E9] max-h-[90vh] overflow-y-auto rc-scroll">
+            <div className="flex items-center justify-between pb-4 border-b border-[#DCE5E9]">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-[8px] bg-[#EFF6FF] border border-blue-200 text-[#2563EB] flex items-center justify-center">
+                <div className="w-8 h-8 rounded-[8px] bg-[#EAF1F4] text-[#176B87] flex items-center justify-center">
                   <Briefcase className="w-4 h-4" strokeWidth={1.75} />
                 </div>
                 <div>
-                  <h3 className="text-[16px] font-semibold text-[#111827]">
+                  <h3 className="text-[15px] font-semibold text-[#20313B]">
                     Post / Upload Job Description
                   </h3>
-                  <p className="text-[12px] text-[#64748B]">
+                  <p className="text-[12px] text-[#657780]">
                     Publish requisition to candidate portal for applications
                   </p>
                 </div>
@@ -1812,20 +1780,20 @@ export default function RecruiterDashboard() {
               <button
                 type="button"
                 onClick={() => setShowPostModal(false)}
-                className="p-1.5 rounded-[8px] text-[#64748B] hover:text-[#111827] hover:bg-[#F1F5F9]"
+                className="p-1.5 rounded-[8px] text-[#657780] hover:text-[#20313B] hover:bg-[#EAF1F4]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="mt-4 flex rounded-[8px] bg-[#F1F5F9] p-1 border border-[#E2E8F0]">
+            <div className="mt-4 flex rounded-[8px] bg-[#F7F9FA] p-1 border border-[#DCE5E9]">
               <button
                 type="button"
                 onClick={() => setJdMode('text')}
                 className={`flex-1 py-1.5 text-[12px] font-medium rounded-[6px] transition-colors ${
                   jdMode === 'text'
-                    ? 'bg-white text-[#111827] shadow-xs'
-                    : 'text-[#64748B] hover:text-[#111827]'
+                    ? 'bg-white text-[#176B87] font-semibold shadow-subtle'
+                    : 'text-[#657780] hover:text-[#20313B]'
                 }`}
               >
                 Structured Form / Paste Text
@@ -1835,8 +1803,8 @@ export default function RecruiterDashboard() {
                 onClick={() => setJdMode('file')}
                 className={`flex-1 py-1.5 text-[12px] font-medium rounded-[6px] transition-colors ${
                   jdMode === 'file'
-                    ? 'bg-white text-[#111827] shadow-xs'
-                    : 'text-[#64748B] hover:text-[#111827]'
+                    ? 'bg-white text-[#176B87] font-semibold shadow-subtle'
+                    : 'text-[#657780] hover:text-[#20313B]'
                 }`}
               >
                 Upload JD Document (PDF / DOCX)
@@ -1844,7 +1812,7 @@ export default function RecruiterDashboard() {
             </div>
 
             {postError && (
-              <div className="mt-4 p-3 bg-red-50 border border-red-200 text-[#DC2626] text-[12px] rounded-[8px] flex items-center gap-2">
+              <div className="mt-4 p-3 bg-[#F9EBEB] border border-[#E7CACA] text-[#C45D5D] text-[12px] rounded-[8px] flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 flex-shrink-0" />
                 <span>{postError}</span>
               </div>
@@ -1855,15 +1823,15 @@ export default function RecruiterDashboard() {
                 <div className="space-y-4">
                   <div
                     onClick={() => jdFileInputRef.current?.click()}
-                    className="border border-dashed border-[#CBD5E1] hover:border-[#2563EB] rounded-[10px] p-8 text-center bg-[#F8FAFC] hover:bg-[#EFF6FF]/30 transition-colors cursor-pointer"
+                    className="border border-dashed border-[#C4D2D8] hover:border-[#176B87] rounded-[10px] p-8 text-center bg-[#F7F9FA] hover:bg-[#EAF1F4]/40 transition-colors cursor-pointer"
                   >
-                    <FileUp className="w-8 h-8 text-[#94A3B8] mx-auto mb-2" strokeWidth={1.5} />
-                    <span className="text-[13px] font-medium text-[#111827] block">
+                    <FileUp className="w-8 h-8 text-[#91A0A8] mx-auto mb-2" strokeWidth={1.5} />
+                    <span className="text-[13px] font-medium text-[#20313B] block">
                       {selectedJdFile
                         ? selectedJdFile.name
                         : 'Click to select Job Description document'}
                     </span>
-                    <span className="text-[12px] text-[#64748B] mt-1 block">
+                    <span className="text-[12px] text-[#657780] mt-1 block">
                       Supports PDF, DOCX, or TXT
                     </span>
                   </div>
@@ -1880,7 +1848,7 @@ export default function RecruiterDashboard() {
                 <>
                   <div>
                     <label className="rc-label">
-                      Job Role Title <span className="text-[#DC2626]">*</span>
+                      Job Role Title <span className="text-[#C45D5D]">*</span>
                     </label>
                     <input
                       type="text"
@@ -1919,7 +1887,7 @@ export default function RecruiterDashboard() {
                   <div>
                     <label className="rc-label">
                       Required Skills (Comma-separated){' '}
-                      <span className="text-[#DC2626]">*</span>
+                      <span className="text-[#C45D5D]">*</span>
                     </label>
                     <input
                       type="text"

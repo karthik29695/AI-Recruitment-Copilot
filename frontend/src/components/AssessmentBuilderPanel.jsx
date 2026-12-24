@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Sparkles,
   PlusCircle,
   Trash2,
   CheckCircle2,
@@ -23,10 +22,10 @@ import {
 } from '../api/assessments';
 
 const TYPE_META = {
-  mcq: { label: 'MCQ', icon: ListChecks, badge: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
-  voice: { label: 'Voice Answer', icon: Mic, badge: 'bg-purple-50 text-[#7C3AED] border-purple-200' },
-  coding: { label: 'Python Coding', icon: Code2, badge: 'bg-emerald-50 text-[#059669] border-emerald-200' },
-  conversational: { label: 'Written Q&A', icon: MessageSquare, badge: 'bg-blue-50 text-[#1D4ED8] border-blue-200' },
+  mcq: { label: 'MCQ', icon: ListChecks, badge: 'bg-[#EAF1F4] text-[#176B87] border-[#DCE5E9]' },
+  voice: { label: 'Voice Answer', icon: Mic, badge: 'bg-[#FFF0E8] text-[#8C4422] border-[#FFD6C0]' },
+  coding: { label: 'Python Coding', icon: Code2, badge: 'bg-[#E8F4F0] text-[#25836D] border-[#CBE4DC]' },
+  conversational: { label: 'Written Q&A', icon: MessageSquare, badge: 'bg-[#F7F9FA] text-[#20313B] border-[#C4D2D8]' },
 };
 
 export default function AssessmentBuilderPanel({ jobs = [], selectedJobId = '', onJobChange = null, onPublished = null }) {
@@ -263,7 +262,7 @@ export default function AssessmentBuilderPanel({ jobs = [], selectedJobId = '', 
 
   if (jobs.length === 0) {
     return (
-      <div className="rc-panel p-6 text-center text-[13px] text-[#64748B]">
+      <div className="rc-panel p-6 text-center text-[13px] text-[#657780]">
         Post a job requisition first to author its official mixed-format assessment.
       </div>
     );
@@ -274,7 +273,7 @@ export default function AssessmentBuilderPanel({ jobs = [], selectedJobId = '', 
   return (
     <div className="space-y-5">
       {/* Selector & Publish Controls */}
-      <div className="rc-panel p-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="rc-panel px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <select
             value={jobId}
@@ -282,7 +281,7 @@ export default function AssessmentBuilderPanel({ jobs = [], selectedJobId = '', 
               if (onJobChange) onJobChange(e.target.value);
               else setLocalJobId(e.target.value);
             }}
-            className="rc-input h-9 text-[12px] min-w-[220px]"
+            className="rc-input h-9 text-[12px] w-auto min-w-[220px]"
           >
             {jobs.map((j) => (
               <option key={j.job_id} value={String(j.job_id)}>
@@ -293,19 +292,19 @@ export default function AssessmentBuilderPanel({ jobs = [], selectedJobId = '', 
 
           {assessment && (
             <span
-              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border uppercase ${
+              className={`px-2 py-0.5 rounded-[6px] text-[11px] font-medium border uppercase tracking-wide ${
                 assessment.status === 'published'
-                  ? 'bg-emerald-50 text-[#059669] border-emerald-200'
+                  ? 'bg-[#E8F4F0] text-[#25836D] border-[#CBE4DC]'
                   : assessment.status === 'closed'
-                  ? 'bg-slate-200 text-[#475569] border-slate-300'
-                  : 'bg-amber-50 text-[#D97706] border-amber-200'
+                  ? 'bg-[#EAF1F4] text-[#657780] border-[#DCE5E9]'
+                  : 'bg-[#FBF1E4] text-[#B77932] border-[#EDD8BC]'
               }`}
             >
               {assessment.status}
             </span>
           )}
-          <span className="text-[11px] text-[#64748B]">
-            Applied candidates only • 1 official attempt
+          <span className="text-[12px] text-[#657780]">
+            Applied candidates only · 1 official attempt
           </span>
         </div>
 
@@ -330,53 +329,53 @@ export default function AssessmentBuilderPanel({ jobs = [], selectedJobId = '', 
 
       {banner && (
         <div
-          className={`p-3 rounded-[10px] text-[12px] flex items-center gap-2 border ${
+          className={`px-4 py-3 rounded-[10px] text-[12px] flex items-center gap-2 border ${
             banner.type === 'success'
-              ? 'bg-emerald-50 text-[#059669] border-emerald-200'
-              : 'bg-red-50 text-[#DC2626] border-red-200'
+              ? 'bg-[#E8F4F0] text-[#25836D] border-[#CBE4DC]'
+              : 'bg-[#F9EBEB] text-[#C45D5D] border-[#E7CACA]'
           }`}
         >
-          {banner.type === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+          {banner.type === 'success' ? <CheckCircle2 className="w-4 h-4 flex-shrink-0" /> : <AlertCircle className="w-4 h-4 flex-shrink-0" />}
           <span>{banner.message}</span>
         </div>
       )}
 
       {loading ? (
-        <div className="rc-panel p-6 text-center text-[13px] text-[#64748B]">Loading assessment builder...</div>
+        <div className="rc-panel p-6 text-center text-[13px] text-[#657780]">Loading assessment builder...</div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left: Meta Settings & AI Mixed Generator */}
-          <div className="lg:col-span-4 space-y-4">
-            <form onSubmit={handleSaveMeta} className="rc-panel p-4 space-y-2.5 text-[12px]">
-              <h3 className="font-semibold text-[#111827] text-[13px]">Assessment Settings</h3>
+          {/* Left: Meta Settings & Auto-Generate Mixed Pack */}
+          <div className="lg:col-span-4 rc-panel divide-y divide-[#DCE5E9]">
+            <form onSubmit={handleSaveMeta} className="p-5 space-y-3 text-[12px]">
+              <h3 className="font-semibold text-[#20313B] text-[13px]">Assessment Settings</h3>
               <input
                 type="text"
                 value={meta.title}
                 onChange={(e) => setMeta({ ...meta, title: e.target.value })}
                 placeholder="Assessment Title"
-                className="rc-input h-8 text-[12px]"
+                className="rc-input h-9 text-[12px]"
               />
               <textarea
                 rows={2}
                 value={meta.description}
                 onChange={(e) => setMeta({ ...meta, description: e.target.value })}
                 placeholder="Candidate instructions..."
-                className="rc-input text-[12px]"
+                className="rc-textarea text-[12px]"
               />
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="text-[10px] text-[#64748B]">Passing %</label>
+                  <label className="block text-[11px] text-[#657780] mb-1">Passing %</label>
                   <input
                     type="number"
                     min="0"
                     max="100"
                     value={meta.passing_score}
                     onChange={(e) => setMeta({ ...meta, passing_score: e.target.value })}
-                    className="rc-input h-8 text-[12px]"
+                    className="rc-input h-9 text-[12px]"
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] text-[#64748B]">Time Limit (min, optional)</label>
+                  <label className="block text-[11px] text-[#657780] mb-1">Time Limit (min)</label>
                   <input
                     type="number"
                     min="5"
@@ -384,50 +383,49 @@ export default function AssessmentBuilderPanel({ jobs = [], selectedJobId = '', 
                     placeholder="Untimed"
                     value={meta.time_limit_minutes}
                     onChange={(e) => setMeta({ ...meta, time_limit_minutes: e.target.value })}
-                    className="rc-input h-8 text-[12px]"
+                    className="rc-input h-9 text-[12px]"
                   />
                 </div>
               </div>
-              <button type="submit" disabled={busy} className="rc-btn-secondary w-full h-8 justify-center text-[12px]">
+              <button type="submit" disabled={busy} className="rc-btn-secondary w-full h-9 justify-center text-[12px]">
                 Save Settings
               </button>
             </form>
 
-            <div className="rc-panel p-4 space-y-2.5 text-[12px]">
-              <h3 className="font-semibold text-[#111827] text-[13px] flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-[#2563EB]" />
-                <span>Auto-Generate Mixed Pack</span>
-              </h3>
-              <div className="grid grid-cols-2 gap-2">
+            <div className="p-5 space-y-3 text-[12px]">
+              <div>
+                <h3 className="font-semibold text-[#20313B] text-[13px]">Auto-Generate Mixed Pack</h3>
+                <p className="text-[11px] text-[#657780] mt-0.5">Populate balanced sections from the job description.</p>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="text-[10px] text-[#64748B]">MCQs (10 pts)</label>
-                  <input type="number" min="0" max="6" value={mix.mcq_count} onChange={(e) => setMix({ ...mix, mcq_count: e.target.value })} className="rc-input h-8 text-[12px]" />
+                  <label className="block text-[11px] text-[#657780] mb-1">MCQs (10 pts)</label>
+                  <input type="number" min="0" max="6" value={mix.mcq_count} onChange={(e) => setMix({ ...mix, mcq_count: e.target.value })} className="rc-input h-9 text-[12px]" />
                 </div>
                 <div>
-                  <label className="text-[10px] text-[#64748B]">Voice Prompts (20 pts)</label>
-                  <input type="number" min="0" max="4" value={mix.voice_count} onChange={(e) => setMix({ ...mix, voice_count: e.target.value })} className="rc-input h-8 text-[12px]" />
+                  <label className="block text-[11px] text-[#657780] mb-1">Voice Prompts (20 pts)</label>
+                  <input type="number" min="0" max="4" value={mix.voice_count} onChange={(e) => setMix({ ...mix, voice_count: e.target.value })} className="rc-input h-9 text-[12px]" />
                 </div>
                 <div>
-                  <label className="text-[10px] text-[#64748B]">Coding (30 pts)</label>
-                  <input type="number" min="0" max="3" value={mix.coding_count} onChange={(e) => setMix({ ...mix, coding_count: e.target.value })} className="rc-input h-8 text-[12px]" />
+                  <label className="block text-[11px] text-[#657780] mb-1">Coding (30 pts)</label>
+                  <input type="number" min="0" max="3" value={mix.coding_count} onChange={(e) => setMix({ ...mix, coding_count: e.target.value })} className="rc-input h-9 text-[12px]" />
                 </div>
                 <div>
-                  <label className="text-[10px] text-[#64748B]">Written Q&amp;A (15 pts)</label>
-                  <input type="number" min="0" max="4" value={mix.written_count} onChange={(e) => setMix({ ...mix, written_count: e.target.value })} className="rc-input h-8 text-[12px]" />
+                  <label className="block text-[11px] text-[#657780] mb-1">Written Q&amp;A (15 pts)</label>
+                  <input type="number" min="0" max="4" value={mix.written_count} onChange={(e) => setMix({ ...mix, written_count: e.target.value })} className="rc-input h-9 text-[12px]" />
                 </div>
               </div>
-              <div className="flex items-center justify-between text-[11px] text-[#475569]">
-                <label className="inline-flex items-center gap-1 cursor-pointer">
-                  <input type="checkbox" checked={mix.use_llm} onChange={(e) => setMix({ ...mix, use_llm: e.target.checked })} />
+              <div className="flex items-center justify-between text-[11px] text-[#657780]">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" checked={mix.use_llm} onChange={(e) => setMix({ ...mix, use_llm: e.target.checked })} className="rounded border-[#C4D2D8] text-[#176B87] focus:ring-[#176B87]/30" />
                   <span>Use AI LLM</span>
                 </label>
-                <label className="inline-flex items-center gap-1 cursor-pointer">
-                  <input type="checkbox" checked={mix.replace_existing} onChange={(e) => setMix({ ...mix, replace_existing: e.target.checked })} />
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" checked={mix.replace_existing} onChange={(e) => setMix({ ...mix, replace_existing: e.target.checked })} className="rounded border-[#C4D2D8] text-[#176B87] focus:ring-[#176B87]/30" />
                   <span>Replace existing</span>
                 </label>
               </div>
-              <button type="button" onClick={handleGenerateMix} disabled={busy} className="rc-btn-primary w-full h-8 justify-center text-[12px]">
-                <Sparkles className="w-3.5 h-3.5" />
+              <button type="button" onClick={handleGenerateMix} disabled={busy} className="rc-btn-primary w-full h-9 justify-center text-[12px]">
                 <span>{busy ? 'Generating...' : 'Generate Mixed Assessment'}</span>
               </button>
             </div>
@@ -435,34 +433,17 @@ export default function AssessmentBuilderPanel({ jobs = [], selectedJobId = '', 
 
           {/* Right: Question List & Custom Question Authoring */}
           <div className="lg:col-span-8 space-y-4">
-            <div className="rc-panel p-4 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                <span className="font-semibold text-[#111827] text-[13px] mr-1">
-                  {assessment?.total_questions || 0} Questions ({assessment?.total_points || 0} pts)
-                </span>
-                <span className="px-2 py-0.5 rounded border bg-cyan-50 text-cyan-700 border-cyan-200">MCQ: {sc.mcq || 0}</span>
-                <span className="px-2 py-0.5 rounded border bg-purple-50 text-[#7C3AED] border-purple-200">Voice: {sc.voice || 0}</span>
-                <span className="px-2 py-0.5 rounded border bg-emerald-50 text-[#059669] border-emerald-200">Coding: {sc.coding || 0}</span>
-                <span className="px-2 py-0.5 rounded border bg-blue-50 text-[#1D4ED8] border-blue-200">Written: {sc.conversational || 0}</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowAddForm((v) => !v)}
-                className="rc-btn-secondary h-8 px-3 text-[12px]"
-              >
-                <PlusCircle className="w-3.5 h-3.5 text-[#2563EB]" />
-                <span>{showAddForm ? 'Cancel' : 'Add Custom Question'}</span>
-              </button>
-            </div>
-
             {showAddForm && (
-              <form onSubmit={handleAddCustom} className="rc-panel p-4 space-y-3 border-blue-200 text-[12px]">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <form onSubmit={handleAddCustom} className="rc-panel p-5 space-y-3 border-[#C4D2D8] text-[12px]">
+                <div className="flex items-center justify-between pb-2 border-b border-[#DCE5E9]">
+                  <h4 className="font-semibold text-[#20313B] text-[13px]">New Custom Question</h4>
+                  <button type="button" onClick={() => setShowAddForm(false)} className="text-[11px] text-[#657780] hover:text-[#20313B]">Cancel</button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <select
                     value={customQ.question_type}
                     onChange={(e) => setCustomQ({ ...customQ, question_type: e.target.value })}
-                    className="rc-input h-8 text-[12px]"
+                    className="rc-input h-9 text-[12px]"
                   >
                     <option value="mcq">Technical MCQ</option>
                     <option value="voice">Voice Answer Prompt</option>
@@ -472,7 +453,7 @@ export default function AssessmentBuilderPanel({ jobs = [], selectedJobId = '', 
                   <select
                     value={customQ.difficulty_level}
                     onChange={(e) => setCustomQ({ ...customQ, difficulty_level: e.target.value })}
-                    className="rc-input h-8 text-[12px]"
+                    className="rc-input h-9 text-[12px]"
                   >
                     <option value="Basic">Basic</option>
                     <option value="Intermediate">Intermediate</option>
@@ -485,7 +466,7 @@ export default function AssessmentBuilderPanel({ jobs = [], selectedJobId = '', 
                     placeholder="Points"
                     value={customQ.points}
                     onChange={(e) => setCustomQ({ ...customQ, points: e.target.value })}
-                    className="rc-input h-8 text-[12px]"
+                    className="rc-input h-9 text-[12px]"
                   />
                 </div>
 
@@ -495,90 +476,113 @@ export default function AssessmentBuilderPanel({ jobs = [], selectedJobId = '', 
                   placeholder="Write your custom question prompt..."
                   value={customQ.question_text}
                   onChange={(e) => setCustomQ({ ...customQ, question_text: e.target.value })}
-                  className="rc-input text-[12px]"
+                  className="rc-textarea text-[12px]"
                 />
 
                 {customQ.question_type === 'mcq' && (
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <input type="text" required placeholder="Option A" value={customQ.optA} onChange={(e) => setCustomQ({ ...customQ, optA: e.target.value })} className="rc-input h-8 text-[12px]" />
-                      <input type="text" required placeholder="Option B" value={customQ.optB} onChange={(e) => setCustomQ({ ...customQ, optB: e.target.value })} className="rc-input h-8 text-[12px]" />
-                      <input type="text" required placeholder="Option C" value={customQ.optC} onChange={(e) => setCustomQ({ ...customQ, optC: e.target.value })} className="rc-input h-8 text-[12px]" />
-                      <input type="text" required placeholder="Option D" value={customQ.optD} onChange={(e) => setCustomQ({ ...customQ, optD: e.target.value })} className="rc-input h-8 text-[12px]" />
+                  <div className="space-y-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <input type="text" required placeholder="Option A" value={customQ.optA} onChange={(e) => setCustomQ({ ...customQ, optA: e.target.value })} className="rc-input h-9 text-[12px]" />
+                      <input type="text" required placeholder="Option B" value={customQ.optB} onChange={(e) => setCustomQ({ ...customQ, optB: e.target.value })} className="rc-input h-9 text-[12px]" />
+                      <input type="text" required placeholder="Option C" value={customQ.optC} onChange={(e) => setCustomQ({ ...customQ, optC: e.target.value })} className="rc-input h-9 text-[12px]" />
+                      <input type="text" required placeholder="Option D" value={customQ.optD} onChange={(e) => setCustomQ({ ...customQ, optD: e.target.value })} className="rc-input h-9 text-[12px]" />
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      <select value={customQ.correct_option} onChange={(e) => setCustomQ({ ...customQ, correct_option: e.target.value })} className="rc-input h-8 text-[12px]">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <select value={customQ.correct_option} onChange={(e) => setCustomQ({ ...customQ, correct_option: e.target.value })} className="rc-input h-9 text-[12px]">
                         <option value="A">Correct: A</option>
                         <option value="B">Correct: B</option>
                         <option value="C">Correct: C</option>
                         <option value="D">Correct: D</option>
                       </select>
-                      <input type="text" placeholder="Explanation (shown after submit)" value={customQ.explanation} onChange={(e) => setCustomQ({ ...customQ, explanation: e.target.value })} className="rc-input h-8 text-[12px] sm:col-span-2" />
+                      <input type="text" placeholder="Explanation (shown after submit)" value={customQ.explanation} onChange={(e) => setCustomQ({ ...customQ, explanation: e.target.value })} className="rc-input h-9 text-[12px] sm:col-span-2" />
                     </div>
                   </div>
                 )}
 
                 {customQ.question_type === 'coding' && (
-                  <div className="space-y-2">
-                    <input type="text" placeholder="Function name (e.g. solve)" value={customQ.function_name} onChange={(e) => setCustomQ({ ...customQ, function_name: e.target.value })} className="rc-input h-8 text-[12px]" />
-                    <textarea rows={3} placeholder="Starter Python code" value={customQ.starter_code} onChange={(e) => setCustomQ({ ...customQ, starter_code: e.target.value })} className="rc-input font-mono text-[11px] bg-[#0F172A] text-white" />
-                    <textarea rows={2} placeholder='JSON test cases: [{"input_args": [[1,2]], "expected": 3}]' value={customQ.sample_cases_json} onChange={(e) => setCustomQ({ ...customQ, sample_cases_json: e.target.value })} className="rc-input font-mono text-[11px]" />
+                  <div className="space-y-2.5">
+                    <input type="text" placeholder="Function name (e.g. solve)" value={customQ.function_name} onChange={(e) => setCustomQ({ ...customQ, function_name: e.target.value })} className="rc-input h-9 text-[12px]" />
+                    <textarea rows={3} placeholder="Starter Python code" value={customQ.starter_code} onChange={(e) => setCustomQ({ ...customQ, starter_code: e.target.value })} className="w-full p-3 rounded-[8px] border border-[#20313B] font-mono text-[11px] bg-[#1B2A33] text-[#F7F9FA]" />
+                    <textarea rows={2} placeholder='JSON test cases: [{"input_args": [[1,2]], "expected": 3}]' value={customQ.sample_cases_json} onChange={(e) => setCustomQ({ ...customQ, sample_cases_json: e.target.value })} className="rc-textarea font-mono text-[11px]" />
                   </div>
                 )}
 
                 {(customQ.question_type === 'voice' || customQ.question_type === 'conversational') && (
-                  <input type="text" placeholder="Expected rubric topics (comma-separated, e.g. FastAPI, caching, latency)" value={customQ.expected_topics} onChange={(e) => setCustomQ({ ...customQ, expected_topics: e.target.value })} className="rc-input h-8 text-[12px]" />
+                  <input type="text" placeholder="Expected rubric topics (comma-separated, e.g. FastAPI, caching, latency)" value={customQ.expected_topics} onChange={(e) => setCustomQ({ ...customQ, expected_topics: e.target.value })} className="rc-input h-9 text-[12px]" />
                 )}
 
                 <div className="flex justify-end">
-                  <button type="submit" disabled={busy} className="rc-btn-primary h-8 px-4 text-[12px]">
+                  <button type="submit" disabled={busy} className="rc-btn-primary h-9 px-4 text-[12px]">
                     Add Question to Assessment
                   </button>
                 </div>
               </form>
             )}
 
-            <div className="space-y-2.5">
+            <div className="rc-panel overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#DCE5E9] flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                  <span className="font-semibold text-[#20313B] text-[13px] mr-1 tabular-nums">
+                    {assessment?.total_questions || 0} Questions ({assessment?.total_points || 0} pts)
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-[5px] border font-medium ${TYPE_META.mcq.badge}`}>MCQ: {sc.mcq || 0}</span>
+                  <span className={`px-2 py-0.5 rounded-[5px] border font-medium ${TYPE_META.voice.badge}`}>Voice: {sc.voice || 0}</span>
+                  <span className={`px-2 py-0.5 rounded-[5px] border font-medium ${TYPE_META.coding.badge}`}>Coding: {sc.coding || 0}</span>
+                  <span className={`px-2 py-0.5 rounded-[5px] border font-medium ${TYPE_META.conversational.badge}`}>Written: {sc.conversational || 0}</span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowAddForm((v) => !v)}
+                  className="rc-btn-secondary h-8 px-3 text-[12px]"
+                >
+                  <PlusCircle className="w-3.5 h-3.5 text-[#176B87]" />
+                  <span>{showAddForm ? 'Cancel' : 'Add Custom Question'}</span>
+                </button>
+              </div>
+
               {(assessment?.questions || []).length === 0 ? (
-                <div className="rc-panel p-8 text-center text-[13px] text-[#64748B]">
+                <div className="p-8 text-center text-[13px] text-[#657780]">
                   No questions added yet. Click <strong>Generate Mixed Assessment</strong> on the left or <strong>Add Custom Question</strong> above.
                 </div>
               ) : (
-                assessment.questions.map((q, idx) => {
-                  const tm = TYPE_META[q.question_type] || TYPE_META.conversational;
-                  const Icon = tm.icon;
-                  return (
-                    <div key={q.question_id} className="rc-panel p-4 flex items-start justify-between gap-3">
-                      <div className="flex-1 min-w-0 space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                          <span className="font-bold text-[#111827]">Q{idx + 1}</span>
-                          <span className={`px-2 py-0.5 rounded border font-semibold inline-flex items-center gap-1 ${tm.badge}`}>
-                            <Icon className="w-3 h-3" />
-                            {tm.label}
-                          </span>
-                          <span className="px-2 py-0.5 rounded bg-[#F1F5F9] text-[#475569]">{q.difficulty_level}</span>
-                          <span className="font-semibold text-[#111827]">{q.points} pts</span>
-                          <span className="text-[#94A3B8] uppercase text-[10px]">{q.source}</span>
-                        </div>
-                        <p className="text-[13px] text-[#111827] leading-snug whitespace-pre-wrap">{q.question_text}</p>
-                        {q.question_type === 'mcq' && q.correct_option && (
-                          <div className="text-[11px] text-[#059669] font-medium">
-                            Answer key: Option {q.correct_option}
+                <div className="divide-y divide-[#DCE5E9]">
+                  {assessment.questions.map((q, idx) => {
+                    const tm = TYPE_META[q.question_type] || TYPE_META.conversational;
+                    const Icon = tm.icon;
+                    return (
+                      <div key={q.question_id} className="px-5 py-4 flex items-start justify-between gap-3 hover:bg-[#F7F9FA]/60 transition-colors">
+                        <div className="flex-1 min-w-0 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                            <span className="font-semibold text-[#20313B] tabular-nums">Q{idx + 1}</span>
+                            <span className={`px-1.5 py-0.5 rounded-[5px] border font-medium inline-flex items-center gap-1 ${tm.badge}`}>
+                              <Icon className="w-3 h-3" />
+                              {tm.label}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded-[5px] bg-[#EAF1F4] text-[#657780]">{q.difficulty_level}</span>
+                            <span className="font-medium text-[#20313B] tabular-nums">{q.points} pts</span>
+                            <span className="text-[#91A0A8] uppercase text-[10px]">{q.source}</span>
                           </div>
-                        )}
+                          <p className="text-[13px] text-[#20313B] leading-snug whitespace-pre-wrap">{q.question_text}</p>
+                          {q.question_type === 'mcq' && q.correct_option && (
+                            <div className="text-[11px] text-[#25836D] font-medium">
+                              Answer key: Option {q.correct_option}
+                            </div>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteQuestion(q.question_id)}
+                          disabled={busy}
+                          className="p-1.5 rounded-[6px] hover:bg-[#F9EBEB] text-[#91A0A8] hover:text-[#C45D5D] transition-colors"
+                          title="Remove question"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteQuestion(q.question_id)}
-                        disabled={busy}
-                        className="p-1.5 rounded hover:bg-red-50 text-[#94A3B8] hover:text-[#DC2626]"
-                        title="Remove question"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  );
-                })
+                    );
+                  })}
+                </div>
               )}
             </div>
           </div>

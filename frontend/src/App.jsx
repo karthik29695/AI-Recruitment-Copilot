@@ -10,10 +10,10 @@ function MainLayout() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
+      <div className="min-h-screen bg-[#F7F9FA] flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-7 h-7 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin" />
-          <p className="text-[13px] font-medium text-[#64748B]">
+          <div className="w-6 h-6 border-2 border-[#176B87] border-t-transparent rounded-full animate-spin" />
+          <p className="text-[13px] font-medium text-[#657780]">
             Loading Recruitment Copilot...
           </p>
         </div>

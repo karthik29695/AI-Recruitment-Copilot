@@ -227,26 +227,26 @@ export default function CandidateDashboard() {
       navItems={navItems}
       activeTab={activeTab}
       onTabChange={setActiveTab}
-      pageTitle={`Welcome back, ${candidateDisplayName}`}
-      pageSubtitle={`${candidateEducation} • Resume profiling, skill verification & job applications`}
+      pageTitle={candidateDisplayName}
+      pageSubtitle={`${candidateEducation} · Resume profile, matched roles & interview prep`}
       headerActions={
-        <div className="flex items-center gap-2">
-          <div className="flex items-center divide-x divide-[#E2E8F0] bg-white border border-[#E2E8F0] rounded-[10px]">
-            <div className="px-3.5 py-2 text-center">
-              <div className="text-[11px] font-medium text-[#64748B]">Open Roles</div>
-              <div className="text-[15px] font-semibold text-[#111827] tabular-nums">
+        <div className="flex items-center">
+          <div className="flex items-center divide-x divide-[#DCE5E9] bg-white border border-[#DCE5E9] rounded-[10px]">
+            <div className="px-3.5 py-1.5 text-center">
+              <div className="text-[10px] font-medium uppercase tracking-wider text-[#657780]">Open</div>
+              <div className="text-[15px] font-semibold text-[#20313B] tabular-nums leading-tight">
                 {jobs.length}
               </div>
             </div>
-            <div className="px-3.5 py-2 text-center">
-              <div className="text-[11px] font-medium text-[#64748B]">Applied</div>
-              <div className="text-[15px] font-semibold text-[#2563EB] tabular-nums">
+            <div className="px-3.5 py-1.5 text-center">
+              <div className="text-[10px] font-medium uppercase tracking-wider text-[#657780]">Applied</div>
+              <div className="text-[15px] font-semibold text-[#176B87] tabular-nums leading-tight">
                 {applications.length}
               </div>
             </div>
-            <div className="px-3.5 py-2 text-center">
-              <div className="text-[11px] font-medium text-[#64748B]">Skills</div>
-              <div className="text-[15px] font-semibold text-[#059669] tabular-nums">
+            <div className="px-3.5 py-1.5 text-center">
+              <div className="text-[10px] font-medium uppercase tracking-wider text-[#657780]">Skills</div>
+              <div className="text-[15px] font-semibold text-[#25836D] tabular-nums leading-tight">
                 {skillsList.length}
               </div>
             </div>
@@ -259,8 +259,8 @@ export default function CandidateDashboard() {
         <div
           className={`p-3.5 rounded-[10px] text-[13px] flex items-center justify-between gap-3 border ${
             applyNotification.type === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-[#059669]'
-              : 'bg-red-50 border-red-200 text-[#DC2626]'
+              ? 'bg-[#E8F4F0] border-[#CBE4DC] text-[#25836D]'
+              : 'bg-[#F9EBEB] border-[#E7CACA] text-[#C45D5D]'
           }`}
         >
           <div className="flex items-center gap-2 min-w-0">
@@ -290,25 +290,23 @@ export default function CandidateDashboard() {
           {/* Primary Column (8 Cols): Resume Upload, Profile, Projects, Certifications */}
           <div className="lg:col-span-8 space-y-6">
             {/* 1. Resume Document & Parsing Zone */}
-            <section className="rc-panel p-6 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E2E8F0]">
+            <section className="rc-panel p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DCE5E9]">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-[8px] bg-[#EFF6FF] border border-blue-200 text-[#2563EB] flex items-center justify-center flex-shrink-0">
-                    <UploadCloud className="w-4 h-4" strokeWidth={1.75} />
-                  </div>
+                  <UploadCloud className="w-4 h-4 text-[#176B87] flex-shrink-0" strokeWidth={1.75} />
                   <div>
-                    <h2 className="text-[15px] font-semibold text-[#111827]">
+                    <h2 className="text-[14px] font-semibold text-[#20313B]">
                       Resume Document
                     </h2>
-                    <p className="text-[12px] text-[#64748B]">
+                    <p className="text-[12px] text-[#657780]">
                       Upload your PDF or DOCX resume to extract skills, education, projects, and certifications.
                     </p>
                   </div>
                 </div>
 
                 {profile?.resume_path && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] text-[11px] font-medium bg-emerald-50 text-[#059669] border border-emerald-200 self-start sm:self-auto flex-shrink-0">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] text-[11px] font-medium bg-[#E8F4F0] text-[#25836D] border border-[#CBE4DC] self-start sm:self-auto flex-shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#25836D]" />
                     Resume Parsed
                   </span>
                 )}
@@ -338,102 +336,100 @@ export default function CandidateDashboard() {
                     fileInputRef.current?.click();
                   }
                 }}
-                className={`border border-dashed rounded-[10px] p-6 text-center cursor-pointer transition-colors ${
+                className={`border border-dashed rounded-[10px] px-5 py-5 text-center cursor-pointer transition-colors ${
                   isDragOver
-                    ? 'border-[#2563EB] bg-[#EFF6FF]/60'
-                    : 'border-[#CBD5E1] bg-[#F8FAFC] hover:border-[#2563EB] hover:bg-[#EFF6FF]/30'
+                    ? 'border-[#176B87] bg-[#EAF1F4]/70'
+                    : 'border-[#C4D2D8] bg-[#F7F9FA] hover:border-[#176B87] hover:bg-[#EAF1F4]/40'
                 }`}
               >
-                <div className="w-9 h-9 rounded-[8px] bg-white border border-[#E2E8F0] text-[#64748B] flex items-center justify-center mx-auto mb-2.5">
-                  <FileText className="w-4 h-4" strokeWidth={1.75} />
-                </div>
-                <p className="text-[13px] font-medium text-[#111827]">
+                <FileText className="w-5 h-5 text-[#657780] mx-auto mb-1.5" strokeWidth={1.75} />
+                <p className="text-[13px] font-medium text-[#20313B]">
                   {uploading
                     ? 'Parsing and indexing resume...'
                     : 'Drag and drop your resume here, or click to browse'}
                 </p>
-                <p className="text-[12px] text-[#64748B] mt-1">
+                <p className="text-[11px] text-[#657780] mt-0.5">
                   Supported formats: PDF, DOCX, DOC, TXT
                 </p>
               </div>
 
               {uploadError && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-[8px] text-[12px] text-[#DC2626] flex items-start gap-2">
+                <div className="p-3 bg-[#F9EBEB] border border-[#E7CACA] rounded-[8px] text-[12px] text-[#C45D5D] flex items-start gap-2">
                   <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
                   <span>{uploadError}</span>
                 </div>
               )}
 
               {uploadSuccess && (
-                <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-[8px] text-[12px] text-[#059669] flex items-start gap-2">
+                <div className="p-3 bg-[#E8F4F0] border border-[#CBE4DC] rounded-[8px] text-[12px] text-[#25836D] flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 flex-shrink-0 mt-0.5" />
                   <div>
                     <div className="font-semibold">{uploadSuccess.message}</div>
-                    <div className="text-[#059669]/90 mt-0.5">
-                      Extraction confidence: {uploadSuccess.extraction_accuracy}% •{' '}
+                    <div className="mt-0.5 opacity-90">
+                      Extraction confidence: {uploadSuccess.extraction_accuracy}% ·{' '}
                       {uploadSuccess.skills?.length || 0} skills indexed
                     </div>
                   </div>
                 </div>
               )}
 
-              <div className="flex items-center justify-between pt-3 border-t border-[#E2E8F0] text-[12px]">
-                <span className="text-[#64748B]">Active File</span>
-                <span className="font-medium text-[#111827] truncate max-w-[260px]">
+              <div className="flex items-center justify-between pt-3 border-t border-[#DCE5E9] text-[12px]">
+                <span className="text-[#657780]">Active File</span>
+                <span className="font-medium text-[#20313B] truncate max-w-[280px]">
                   {profile?.resume_path || 'No file uploaded yet'}
                 </span>
               </div>
             </section>
 
-            {/* 2. Candidate Profile (Structured Key-Value Table/List) */}
-            <section className="rc-panel p-6 space-y-4">
-              <div className="flex items-center justify-between pb-3.5 border-b border-[#E2E8F0]">
+            {/* 2. Candidate Profile (Two-Column Structured Layout) */}
+            <section className="rc-panel p-5 space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-[#DCE5E9]">
                 <div>
-                  <h2 className="text-[15px] font-semibold text-[#111827]">
+                  <h2 className="text-[14px] font-semibold text-[#20313B]">
                     Candidate Profile
                   </h2>
-                  <p className="text-[12px] text-[#64748B]">
+                  <p className="text-[12px] text-[#657780]">
                     Structured details extracted from your resume and account
                   </p>
                 </div>
-                <span className="text-[11px] font-medium text-[#64748B] bg-[#F1F5F9] border border-[#E2E8F0] px-2.5 py-1 rounded-[6px] tabular-nums">
+                <span className="rc-tag tabular-nums">
                   ID #{profile?.candidate_id || user?.id}
                 </span>
               </div>
 
               {loadingProfile ? (
-                <div className="py-6 text-[12px] text-[#64748B]">Loading profile details...</div>
+                <div className="py-4 text-[12px] text-[#657780]">Loading profile details...</div>
               ) : (
-                <dl className="divide-y divide-[#E2E8F0] text-[13px]">
-                  <div className="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4">
-                    <dt className="text-[#64748B] font-medium">Full Name</dt>
-                    <dd className="sm:col-span-2 text-[#111827] font-medium">
+                <dl className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 gap-x-6 text-[13px]">
+                  <div className="py-2.5 sm:border-b sm:border-[#DCE5E9]">
+                    <dt className="text-[11px] font-medium uppercase tracking-wider text-[#657780]">Full Name</dt>
+                    <dd className="text-[#20313B] font-medium mt-0.5">
                       {profile?.name || user?.full_name}
                     </dd>
                   </div>
-                  <div className="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4">
-                    <dt className="text-[#64748B] font-medium">Email</dt>
-                    <dd className="sm:col-span-2 text-[#111827]">
+                  <div className="py-2.5 sm:border-b sm:border-[#DCE5E9]">
+                    <dt className="text-[11px] font-medium uppercase tracking-wider text-[#657780]">Email</dt>
+                    <dd className="text-[#20313B] mt-0.5 break-all">
                       {profile?.email || user?.email}
                     </dd>
                   </div>
-                  <div className="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4">
-                    <dt className="text-[#64748B] font-medium">Phone</dt>
-                    <dd className="sm:col-span-2 text-[#111827]">
-                      {profile?.phone || <span className="text-[#94A3B8]">Not specified</span>}
+                  <div className="py-2.5 sm:border-b sm:border-[#DCE5E9]">
+                    <dt className="text-[11px] font-medium uppercase tracking-wider text-[#657780]">Phone</dt>
+                    <dd className="text-[#20313B] mt-0.5">
+                      {profile?.phone || <span className="text-[#91A0A8]">Not specified</span>}
                     </dd>
                   </div>
-                  <div className="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4">
-                    <dt className="text-[#64748B] font-medium">Experience</dt>
-                    <dd className="sm:col-span-2 text-[#111827]">
+                  <div className="py-2.5 sm:border-b sm:border-[#DCE5E9]">
+                    <dt className="text-[11px] font-medium uppercase tracking-wider text-[#657780]">Experience</dt>
+                    <dd className="text-[#20313B] mt-0.5">
                       {profile?.experience || 'Fresh Graduate / Student'}
                     </dd>
                   </div>
-                  <div className="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4">
-                    <dt className="text-[#64748B] font-medium">Education</dt>
-                    <dd className="sm:col-span-2 text-[#111827]">
+                  <div className="py-2.5 sm:col-span-2">
+                    <dt className="text-[11px] font-medium uppercase tracking-wider text-[#657780]">Education</dt>
+                    <dd className="text-[#20313B] mt-0.5">
                       {profile?.education || (
-                        <span className="text-[#94A3B8]">Degree not parsed yet</span>
+                        <span className="text-[#91A0A8]">Degree not parsed yet</span>
                       )}
                     </dd>
                   </div>
@@ -442,25 +438,25 @@ export default function CandidateDashboard() {
             </section>
 
             {/* 3. Extracted Projects */}
-            <section className="rc-panel p-6 space-y-4">
-              <div className="flex items-center justify-between pb-3.5 border-b border-[#E2E8F0]">
+            <section className="rc-panel p-5 space-y-3">
+              <div className="flex items-center justify-between pb-3 border-b border-[#DCE5E9]">
                 <div className="flex items-center gap-2">
-                  <FolderGit2 className="w-4 h-4 text-[#2563EB]" strokeWidth={1.75} />
-                  <h2 className="text-[15px] font-semibold text-[#111827]">
-                    Extracted Projects
+                  <FolderGit2 className="w-4 h-4 text-[#176B87]" strokeWidth={1.75} />
+                  <h2 className="text-[14px] font-semibold text-[#20313B]">
+                    Projects
                   </h2>
                 </div>
-                <span className="text-[12px] font-medium text-[#64748B] tabular-nums">
+                <span className="text-[12px] font-medium text-[#657780] tabular-nums">
                   {projectsList.length} indexed
                 </span>
               </div>
 
               {projectsList.length === 0 ? (
-                <div className="py-8 text-center text-[12px] text-[#64748B] bg-[#F8FAFC] rounded-[10px] border border-dashed border-[#E2E8F0] px-4">
+                <div className="py-6 text-center text-[12px] text-[#657780]">
                   Upload your resume to automatically detect and index technical projects.
                 </div>
               ) : (
-                <div className="divide-y divide-[#E2E8F0]">
+                <div className="divide-y divide-[#DCE5E9]">
                   {projectsList.map((proj, idx) => {
                     const isObj = typeof proj === 'object' && proj !== null;
                     const title = isObj ? proj.title : proj;
@@ -471,13 +467,13 @@ export default function CandidateDashboard() {
                     const description = isObj ? proj.description : '';
 
                     return (
-                      <div key={idx} className="py-4 first:pt-1 last:pb-1 space-y-2">
+                      <div key={idx} className="py-3.5 first:pt-1 last:pb-1 space-y-1.5">
                         <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="w-5 h-5 rounded-[6px] bg-[#F1F5F9] border border-[#E2E8F0] text-[#64748B] font-semibold text-[11px] flex items-center justify-center flex-shrink-0 tabular-nums">
-                              {idx + 1}
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-[11px] font-semibold text-[#657780] tabular-nums w-4">
+                              {idx + 1}.
                             </span>
-                            <h3 className="text-[14px] font-semibold text-[#111827] leading-snug">
+                            <h3 className="text-[13.5px] font-semibold text-[#20313B] leading-snug">
                               {title}
                             </h3>
                           </div>
@@ -486,17 +482,17 @@ export default function CandidateDashboard() {
                               href={link.startsWith('http') ? link : `https://${link}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-white border border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC] text-[#111827] text-[11px] font-medium transition-colors flex-shrink-0"
+                              className="inline-flex items-center gap-1 text-[11px] text-[#176B87] hover:text-[#10566F] font-medium flex-shrink-0"
                             >
-                              <Github className="w-3.5 h-3.5 text-[#64748B]" />
+                              <Github className="w-3.5 h-3.5" />
                               <span>Code / Demo</span>
-                              <ExternalLink className="w-3 h-3 text-[#94A3B8]" />
+                              <ExternalLink className="w-3 h-3" />
                             </a>
                           )}
                         </div>
 
                         {highlights.length > 0 ? (
-                          <ul className="pl-7 space-y-1 text-[13px] text-[#64748B] list-disc marker:text-[#94A3B8]">
+                          <ul className="pl-6 space-y-0.5 text-[12.5px] text-[#657780] list-disc marker:text-[#91A0A8]">
                             {highlights.map((h, hIdx) => (
                               <li key={hIdx} className="leading-relaxed">
                                 {h}
@@ -504,7 +500,7 @@ export default function CandidateDashboard() {
                             ))}
                           </ul>
                         ) : description ? (
-                          <p className="pl-7 text-[13px] text-[#64748B] leading-relaxed">
+                          <p className="pl-6 text-[12.5px] text-[#657780] leading-relaxed">
                             {description}
                           </p>
                         ) : null}
@@ -516,31 +512,31 @@ export default function CandidateDashboard() {
             </section>
 
             {/* 4. Certifications & Licenses */}
-            <section className="rc-panel p-6 space-y-4">
-              <div className="flex items-center justify-between pb-3.5 border-b border-[#E2E8F0]">
+            <section className="rc-panel p-5 space-y-3">
+              <div className="flex items-center justify-between pb-3 border-b border-[#DCE5E9]">
                 <div className="flex items-center gap-2">
-                  <BookmarkCheck className="w-4 h-4 text-[#2563EB]" strokeWidth={1.75} />
-                  <h2 className="text-[15px] font-semibold text-[#111827]">
-                    Certifications & Licenses
+                  <BookmarkCheck className="w-4 h-4 text-[#176B87]" strokeWidth={1.75} />
+                  <h2 className="text-[14px] font-semibold text-[#20313B]">
+                    Certifications &amp; Licenses
                   </h2>
                 </div>
-                <span className="text-[12px] font-medium text-[#64748B] tabular-nums">
+                <span className="text-[12px] font-medium text-[#657780] tabular-nums">
                   {certificationsList.length} verified
                 </span>
               </div>
 
               {certificationsList.length === 0 ? (
-                <div className="py-8 text-center text-[12px] text-[#64748B] bg-[#F8FAFC] rounded-[10px] border border-dashed border-[#E2E8F0] px-4">
+                <div className="py-6 text-center text-[12px] text-[#657780]">
                   Upload your resume to automatically extract certifications (NPTEL, Oracle, Cisco, AWS, etc.).
                 </div>
               ) : (
-                <ul className="divide-y divide-[#E2E8F0]">
+                <ul className="divide-y divide-[#DCE5E9]">
                   {certificationsList.map((cert, idx) => (
                     <li
                       key={idx}
-                      className="py-2.5 first:pt-1 last:pb-1 flex items-center gap-2.5 text-[13px] text-[#111827]"
+                      className="py-2.5 first:pt-1 last:pb-1 flex items-center gap-2.5 text-[13px] text-[#20313B]"
                     >
-                      <CheckCircle2 className="w-4 h-4 text-[#059669] flex-shrink-0" strokeWidth={1.75} />
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#25836D] flex-shrink-0" strokeWidth={1.75} />
                       <span>{cert}</span>
                     </li>
                   ))}
@@ -552,25 +548,25 @@ export default function CandidateDashboard() {
           {/* Secondary Column (4 Cols): Technical Skills & Quick Actions */}
           <div className="lg:col-span-4 space-y-6">
             {/* Technical Skills */}
-            <section className="rc-panel p-6 space-y-4">
-              <div className="flex items-center justify-between pb-3.5 border-b border-[#E2E8F0]">
+            <section className="rc-panel p-5 space-y-3.5">
+              <div className="flex items-center justify-between pb-3 border-b border-[#DCE5E9]">
                 <div className="flex items-center gap-2">
-                  <Award className="w-4 h-4 text-[#2563EB]" strokeWidth={1.75} />
-                  <h2 className="text-[15px] font-semibold text-[#111827]">
+                  <Award className="w-4 h-4 text-[#176B87]" strokeWidth={1.75} />
+                  <h2 className="text-[14px] font-semibold text-[#20313B]">
                     Technical Skills
                   </h2>
                 </div>
-                <span className="px-2 py-0.5 rounded-[6px] text-[11px] font-semibold bg-[#F1F5F9] text-[#111827] border border-[#E2E8F0] tabular-nums">
+                <span className="rc-tag tabular-nums">
                   {skillsList.length}
                 </span>
               </div>
 
-              <p className="text-[12px] text-[#64748B]">
-                Canonical skills mapped from your resume for automated job matching.
+              <p className="text-[12px] text-[#657780]">
+                Canonical skills mapped from your resume for job matching.
               </p>
 
               {skillsList.length === 0 ? (
-                <div className="py-6 text-center text-[12px] text-[#64748B] bg-[#F8FAFC] rounded-[10px] border border-dashed border-[#E2E8F0] p-4">
+                <div className="py-6 text-center text-[12px] text-[#657780] bg-[#F7F9FA] rounded-[8px] border border-dashed border-[#DCE5E9] p-4">
                   Upload your resume to extract skills like Python, DSA, Machine Learning, Docker, SQL, etc.
                 </div>
               ) : (
@@ -578,7 +574,7 @@ export default function CandidateDashboard() {
                   {skillsList.map((skill, idx) => (
                     <span
                       key={idx}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-[12px] font-medium bg-[#F8FAFC] text-[#111827] border border-[#E2E8F0]"
+                      className="rc-tag py-1"
                     >
                       {skill}
                     </span>
@@ -586,19 +582,22 @@ export default function CandidateDashboard() {
                 </div>
               )}
 
-              <div className="pt-3 border-t border-[#E2E8F0] flex items-center justify-between text-[11px] text-[#64748B]">
+              <div className="pt-3 border-t border-[#DCE5E9] flex items-center justify-between text-[11px] text-[#657780]">
                 <span>Matching Engine</span>
-                <span className="text-[#059669] font-medium">Ontology Normalizer Active</span>
+                <span className="text-[#25836D] font-medium inline-flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#25836D]" />
+                  Active
+                </span>
               </div>
             </section>
 
             {/* Quick Career Navigation */}
-            <section className="rc-panel p-6 space-y-4">
-              <h2 className="text-[15px] font-semibold text-[#111827]">
+            <section className="rc-panel p-5 space-y-3.5">
+              <h2 className="text-[14px] font-semibold text-[#20313B]">
                 Application Pipeline
               </h2>
-              <p className="text-[12px] text-[#64748B] leading-relaxed">
-                Explore active requisitions matched to your parsed profile or review AI interview preparation notes for submitted roles.
+              <p className="text-[12px] text-[#657780] leading-relaxed">
+                Explore active requisitions matched to your parsed profile or review interview prep notes for submitted roles.
               </p>
               <div className="space-y-2 pt-1">
                 <button
@@ -615,7 +614,7 @@ export default function CandidateDashboard() {
                   className="rc-btn-secondary w-full justify-between px-3.5"
                 >
                   <span>View Submitted Applications ({applications.length})</span>
-                  <ArrowRight className="w-4 h-4 text-[#64748B]" />
+                  <ArrowRight className="w-4 h-4 text-[#657780]" />
                 </button>
               </div>
             </section>
@@ -629,9 +628,9 @@ export default function CandidateDashboard() {
       {activeTab === 'browse_jobs' && (
         <div className="space-y-5">
           {/* Search & Department Filters */}
-          <div className="rc-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rc-panel px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#91A0A8] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder="Search requisitions by role title, skill, or keyword..."
@@ -641,16 +640,16 @@ export default function CandidateDashboard() {
               />
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+            <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
               {departments.map((dept) => (
                 <button
                   key={dept}
                   type="button"
                   onClick={() => setSelectedDept(dept)}
-                  className={`px-3 py-1.5 rounded-[8px] text-[12px] font-medium whitespace-nowrap transition-colors ${
+                  className={`px-3 h-8 rounded-[8px] text-[12px] font-medium whitespace-nowrap transition-colors ${
                     selectedDept === dept
-                      ? 'bg-[#111827] text-white'
-                      : 'bg-[#F1F5F9] text-[#64748B] hover:text-[#111827] hover:bg-[#E2E8F0]/60'
+                      ? 'bg-[#EAF1F4] text-[#176B87] font-semibold'
+                      : 'text-[#657780] hover:text-[#20313B] hover:bg-[#F7F9FA]'
                   }`}
                 >
                   {dept}
@@ -659,17 +658,17 @@ export default function CandidateDashboard() {
             </div>
           </div>
 
-          {/* Job Requisitions List */}
+          {/* Job Requisitions Compact 2-Column Grid */}
           {loadingJobs ? (
-            <div className="rc-panel py-14 text-center text-[#64748B]">
-              <div className="w-6 h-6 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+            <div className="rc-panel py-14 text-center text-[#657780]">
+              <div className="w-6 h-6 border-2 border-[#176B87] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
               <p className="text-[13px] font-medium">Loading available job opportunities...</p>
             </div>
           ) : filteredJobs.length === 0 ? (
             <div className="rc-panel p-12 text-center space-y-2">
-              <Briefcase className="w-8 h-8 text-[#94A3B8] mx-auto mb-1" strokeWidth={1.5} />
-              <h3 className="font-semibold text-[#111827] text-[15px]">No Matching Jobs Found</h3>
-              <p className="text-[13px] text-[#64748B] max-w-md mx-auto">
+              <Briefcase className="w-8 h-8 text-[#91A0A8] mx-auto mb-1" strokeWidth={1.5} />
+              <h3 className="font-semibold text-[#20313B] text-[15px]">No Matching Jobs Found</h3>
+              <p className="text-[13px] text-[#657780] max-w-md mx-auto">
                 No active requisitions match your filter. Check back soon or try clearing your search query.
               </p>
             </div>
@@ -681,35 +680,40 @@ export default function CandidateDashboard() {
                   .map((s) => s.trim())
                   .filter(Boolean);
                 const isApplying = applyingJobId === job.job_id;
+                const matchToneClass =
+                  job.match_score >= 70
+                    ? 'bg-[#E8F4F0] text-[#25836D] border-[#CBE4DC]'
+                    : job.match_score >= 45
+                    ? 'bg-[#EAF1F4] text-[#176B87] border-[#DCE5E9]'
+                    : 'bg-[#F7F9FA] text-[#657780] border-[#DCE5E9]';
 
                 return (
                   <div
                     key={job.job_id}
-                    className="rc-panel p-5 hover:border-[#CBD5E1] transition-colors flex flex-col justify-between gap-4"
+                    className="rc-panel p-4 hover:border-[#C4D2D8] transition-colors flex flex-col justify-between gap-3"
                   >
-                    <div className="space-y-3">
+                    <div className="space-y-2.5">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
+                          <div className="flex items-center gap-1.5 flex-wrap mb-1">
                             {job.company && (
-                              <span className="text-[11px] font-medium text-[#111827] bg-[#F1F5F9] px-2 py-0.5 rounded-[6px] border border-[#E2E8F0]">
+                              <span className="rc-tag text-[10px]">
                                 {job.company}
                               </span>
                             )}
-                            <span className="text-[11px] font-medium text-[#1D4ED8] bg-[#EFF6FF] px-2 py-0.5 rounded-[6px] border border-blue-200">
+                            <span className="text-[10px] font-medium text-[#176B87] bg-[#EAF1F4] px-2 py-0.5 rounded-[5px] border border-[#DCE5E9]">
                               {job.department || 'Engineering'}
                             </span>
                           </div>
-                          <h3 className="text-[16px] font-semibold text-[#111827] leading-snug">
+                          <h3 className="text-[15px] font-semibold text-[#20313B] leading-snug">
                             {job.job_title}
                           </h3>
                         </div>
 
                         {job.match_score !== null && (
-                          <div className="flex-shrink-0 text-right min-w-[96px]">
-                            <span className="text-[11px] text-[#64748B] block mb-1">Match Fit</span>
-                            <ScoreBar value={job.match_score} />
-                          </div>
+                          <span className={`px-2 py-0.5 rounded-[6px] border text-[11px] font-semibold tabular-nums flex-shrink-0 ${matchToneClass}`}>
+                            {Math.round(job.match_score)}% match
+                          </span>
                         )}
                       </div>
 
@@ -723,8 +727,8 @@ export default function CandidateDashboard() {
                       />
                     </div>
 
-                    <div className="pt-3.5 border-t border-[#E2E8F0] flex items-center justify-between gap-3">
-                      <span className="text-[12px] text-[#64748B]">
+                    <div className="pt-3 border-t border-[#DCE5E9] flex items-center justify-between gap-3">
+                      <span className="text-[11px] text-[#657780]">
                         Posted{' '}
                         {job.created_at
                           ? new Date(job.created_at).toLocaleDateString()
@@ -732,7 +736,7 @@ export default function CandidateDashboard() {
                       </span>
 
                       {job.has_applied ? (
-                        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-emerald-50 text-[#059669] border border-emerald-200 text-[12px] font-medium">
+                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[#E8F4F0] text-[#25836D] border border-[#CBE4DC] text-[12px] font-medium">
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>Applied ({job.application_status || 'Screened'})</span>
                         </div>
@@ -741,7 +745,7 @@ export default function CandidateDashboard() {
                           type="button"
                           onClick={() => handleApply(job.job_id, job.job_title)}
                           disabled={isApplying}
-                          className="rc-btn-primary"
+                          className="rc-btn-primary h-8 px-3 text-[12px]"
                         >
                           {isApplying ? (
                             <>
@@ -771,17 +775,17 @@ export default function CandidateDashboard() {
       {activeTab === 'applied_jobs' && (
         <div className="space-y-5">
           {loadingApplications ? (
-            <div className="rc-panel py-14 text-center text-[#64748B]">
-              <div className="w-6 h-6 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+            <div className="rc-panel py-14 text-center text-[#657780]">
+              <div className="w-6 h-6 border-2 border-[#176B87] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
               <p className="text-[13px] font-medium">Loading your active applications...</p>
             </div>
           ) : applications.length === 0 ? (
             <div className="rc-panel p-12 text-center space-y-3">
-              <Send className="w-8 h-8 text-[#94A3B8] mx-auto" strokeWidth={1.5} />
-              <h3 className="font-semibold text-[#111827] text-[15px]">
+              <Send className="w-8 h-8 text-[#91A0A8] mx-auto" strokeWidth={1.5} />
+              <h3 className="font-semibold text-[#20313B] text-[15px]">
                 No Applications Submitted Yet
               </h3>
-              <p className="text-[13px] text-[#64748B] max-w-md mx-auto">
+              <p className="text-[13px] text-[#657780] max-w-md mx-auto">
                 You haven&apos;t applied to any job requisitions yet. Browse active openings to apply with your parsed profile.
               </p>
               <button
@@ -801,70 +805,72 @@ export default function CandidateDashboard() {
                   className="rc-panel overflow-hidden"
                 >
                   {/* Header Strip */}
-                  <div className="px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#E2E8F0] bg-[#F8FAFC]">
+                  <div className="px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#DCE5E9] bg-[#F7F9FA]/60">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         {app.company && (
-                          <span className="text-[11px] font-medium text-[#111827] bg-white border border-[#E2E8F0] px-2 py-0.5 rounded-[6px]">
+                          <span className="rc-tag bg-white text-[10px]">
                             {app.company}
                           </span>
                         )}
-                        <span className="text-[11px] font-medium text-[#64748B] bg-white border border-[#E2E8F0] px-2 py-0.5 rounded-[6px]">
+                        <span className="text-[10px] font-medium text-[#176B87] bg-[#EAF1F4] border border-[#DCE5E9] px-2 py-0.5 rounded-[5px]">
                           {app.department || 'Engineering'}
                         </span>
-                        <span className="text-[12px] text-[#64748B]">
-                          Applied on{' '}
+                        <span className="text-[11px] text-[#657780]">
+                          Applied{' '}
                           {app.applied_at
                             ? new Date(app.applied_at).toLocaleDateString()
                             : 'Recently'}
                         </span>
                       </div>
-                      <h3 className="text-[17px] font-semibold text-[#111827] leading-snug">
+                      <h3 className="text-[16px] font-semibold text-[#20313B] leading-snug">
                         {app.job_title}
                       </h3>
                     </div>
 
-                    {/* Status and Score Summary */}
-                    <div className="flex flex-wrap items-center gap-3">
-                      <div className="bg-white px-3 py-1.5 rounded-[8px] border border-[#E2E8F0] min-w-[120px]">
-                        <span className="text-[10px] uppercase tracking-wider font-semibold text-[#64748B] block mb-0.5">
+                    {/* Grouped Inline Score & Status Summary */}
+                    <div className="inline-flex flex-wrap items-center divide-x divide-[#DCE5E9] bg-white rounded-[8px] border border-[#DCE5E9]">
+                      <div className="px-3 py-1.5 min-w-[115px]">
+                        <span className="text-[10px] uppercase tracking-wider font-medium text-[#657780] block mb-0.5">
                           Match Fit
                         </span>
                         <ScoreBar value={app.match_score} />
                       </div>
 
-                      <div className="bg-white px-3 py-1.5 rounded-[8px] border border-[#E2E8F0] text-center">
-                        <span className="text-[10px] uppercase tracking-wider font-semibold text-[#64748B] block">
+                      <div className="px-3 py-1.5 text-center">
+                        <span className="text-[10px] uppercase tracking-wider font-medium text-[#657780] block">
                           Hiring Score
                         </span>
-                        <div className="text-[14px] font-semibold text-[#111827] tabular-nums">
+                        <div className="text-[13px] font-semibold text-[#20313B] tabular-nums">
                           {app.hiring_score}/100
                         </div>
                       </div>
 
-                      <StatusBadge status={app.status} className="px-2.5 py-1 text-[12px]" />
+                      <div className="px-3 py-1.5 flex items-center">
+                        <StatusBadge status={app.status} className="px-2 py-0.5 text-[11px]" />
+                      </div>
                     </div>
                   </div>
 
                   {/* Application Content Body */}
-                  <div className="p-6 space-y-5">
+                  <div className="divide-y divide-[#DCE5E9]">
                     {/* Skill Match Breakdown */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="p-4 bg-emerald-50/50 rounded-[10px] border border-emerald-200/80">
-                        <span className="text-[12px] font-semibold text-[#059669] flex items-center gap-1.5 mb-2.5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#DCE5E9]">
+                      <div className="px-5 py-4 bg-[#E8F4F0]/30">
+                        <span className="text-[12px] font-semibold text-[#25836D] flex items-center gap-1.5 mb-2">
                           <Check className="w-3.5 h-3.5" />
                           Matched Profile Skills ({app.matched_skills.length})
                         </span>
                         <div className="flex flex-wrap gap-1.5">
                           {app.matched_skills.length === 0 ? (
-                            <span className="text-[12px] text-[#64748B]">
+                            <span className="text-[12px] text-[#657780]">
                               No direct skill overlaps detected.
                             </span>
                           ) : (
                             app.matched_skills.map((s, idx) => (
                               <span
                                 key={idx}
-                                className="px-2 py-0.5 rounded-[6px] bg-white text-[#059669] border border-emerald-200 text-[12px] font-medium"
+                                className="px-2 py-0.5 rounded-[5px] bg-white text-[#25836D] border border-[#CBE4DC] text-[11px] font-medium"
                               >
                                 {s}
                               </span>
@@ -873,21 +879,21 @@ export default function CandidateDashboard() {
                         </div>
                       </div>
 
-                      <div className="p-4 bg-amber-50/50 rounded-[10px] border border-amber-200/80">
-                        <span className="text-[12px] font-semibold text-[#D97706] flex items-center gap-1.5 mb-2.5">
+                      <div className="px-5 py-4 bg-[#FBF1E4]/35">
+                        <span className="text-[12px] font-semibold text-[#B77932] flex items-center gap-1.5 mb-2">
                           <AlertCircle className="w-3.5 h-3.5" />
                           Skill Gap to Bridge ({app.missing_skills.length})
                         </span>
                         <div className="flex flex-wrap gap-1.5">
                           {app.missing_skills.length === 0 ? (
-                            <span className="text-[12px] text-[#059669] font-medium">
+                            <span className="text-[12px] text-[#25836D] font-medium">
                               Zero skill gaps detected.
                             </span>
                           ) : (
                             app.missing_skills.map((s, idx) => (
                               <span
                                 key={idx}
-                                className="px-2 py-0.5 rounded-[6px] bg-white text-[#D97706] border border-amber-200 text-[12px] font-medium"
+                                className="px-2 py-0.5 rounded-[5px] bg-white text-[#B77932] border border-[#EDD8BC] text-[11px] font-medium"
                               >
                                 {s}
                               </span>
@@ -899,12 +905,12 @@ export default function CandidateDashboard() {
 
                     {/* Learning Recommendation */}
                     {app.recommendation_notes && (
-                      <div className="p-4 bg-[#F8FAFC] rounded-[10px] border border-[#E2E8F0] space-y-3">
-                        <div className="text-[13px] text-[#111827] leading-relaxed">
-                          <span className="font-semibold block text-[12px] uppercase tracking-wider text-[#64748B] mb-1">
+                      <div className="px-5 py-4 border-l-[3px] border-l-[#176B87] space-y-3">
+                        <div className="text-[13px] text-[#20313B] leading-relaxed">
+                          <span className="font-semibold block text-[11px] uppercase tracking-wider text-[#657780] mb-1">
                             AI Learning Path Guidance
                           </span>
-                          <p className="text-[#111827]">{app.recommendation_notes}</p>
+                          <p className="text-[#657780]">{app.recommendation_notes}</p>
                         </div>
 
                         {app.learning_recommendations?.length > 0 && (
@@ -912,26 +918,26 @@ export default function CandidateDashboard() {
                             {app.learning_recommendations.map((lr, lIdx) => (
                               <div
                                 key={lIdx}
-                                className="p-3 rounded-[8px] bg-white border border-[#E2E8F0] text-[12px] space-y-1"
+                                className="p-3 rounded-[8px] bg-[#F7F9FA] border border-[#DCE5E9] text-[12px] space-y-1"
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="font-semibold text-[#1D4ED8]">{lr.skill}</span>
+                                  <span className="font-semibold text-[#176B87]">{lr.skill}</span>
                                   <span
-                                    className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
+                                    className={
                                       lr.priority === 'High'
-                                        ? 'bg-amber-50 text-[#D97706] border-amber-200'
-                                        : 'bg-[#F1F5F9] text-[#64748B] border-[#E2E8F0]'
-                                    }`}
+                                        ? 'rc-papaya-pill text-[10px]'
+                                        : 'px-1.5 py-0.5 rounded-[5px] text-[10px] font-medium bg-[#EAF1F4] text-[#657780] border border-[#DCE5E9]'
+                                    }
                                   >
                                     {lr.priority}
                                   </span>
                                 </div>
-                                <div className="font-medium text-[#111827] leading-snug">
+                                <div className="font-medium text-[#20313B] leading-snug">
                                   {lr.course_title}
                                 </div>
-                                <div className="text-[11px] text-[#64748B]">
+                                <div className="text-[11px] text-[#657780]">
                                   {lr.provider || 'Curated Track'}
-                                  {lr.estimated_duration ? ` • ${lr.estimated_duration}` : ''}
+                                  {lr.estimated_duration ? ` · ${lr.estimated_duration}` : ''}
                                 </div>
                               </div>
                             ))}
@@ -940,14 +946,14 @@ export default function CandidateDashboard() {
                       </div>
                     )}
 
-                    {/* AI Interview Questions & Launch Simulator */}
+                    {/* Mock Interview Questions & Launch Practice */}
                     {app.questions && app.questions.length > 0 && (
-                      <div className="pt-4 border-t border-[#E2E8F0] space-y-3">
+                      <div className="px-5 py-4 space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h4 className="text-[13px] font-semibold text-[#111827] flex items-center gap-2">
-                            <BookOpen className="w-4 h-4 text-[#2563EB]" strokeWidth={1.75} />
+                          <h4 className="text-[13px] font-semibold text-[#20313B] flex items-center gap-2">
+                            <BookOpen className="w-4 h-4 text-[#176B87]" strokeWidth={1.75} />
                             <span>
-                              AI Mock Interview Preparation ({app.questions.length})
+                              Interview Preparation ({app.questions.length})
                             </span>
                           </h4>
                           <div className="flex flex-wrap items-center gap-2">
@@ -957,9 +963,9 @@ export default function CandidateDashboard() {
                                 setSimulatorJobId(app.job_id);
                                 setActiveTab('voice_screening');
                               }}
-                              className="rc-btn-secondary h-7 px-3 text-[11px]"
+                              className="rc-btn-secondary h-8 px-3 text-[11px]"
                             >
-                              <Volume2 className="w-3 h-3 text-[#7C3AED]" />
+                              <Volume2 className="w-3.5 h-3.5 text-[#176B87]" />
                               <span>Start Voice Screen</span>
                             </button>
                             <button
@@ -968,9 +974,9 @@ export default function CandidateDashboard() {
                                 setSimulatorJobId(app.job_id);
                                 setActiveTab('interview_simulator');
                               }}
-                              className="rc-btn-primary h-7 px-3 text-[11px]"
+                              className="rc-btn-primary h-8 px-3 text-[11px]"
                             >
-                              <Play className="w-3 h-3" />
+                              <Play className="w-3.5 h-3.5" />
                               <span>Start AI Interview Simulation</span>
                             </button>
                           </div>
@@ -980,18 +986,18 @@ export default function CandidateDashboard() {
                           {app.questions.map((q, qIdx) => (
                             <div
                               key={qIdx}
-                              className="p-3.5 bg-[#F8FAFC] rounded-[10px] border border-[#E2E8F0] space-y-2"
+                              className="p-3 bg-[#F7F9FA] rounded-[8px] border border-[#DCE5E9] space-y-1.5"
                             >
                               <div className="flex items-center justify-between gap-2 text-[11px]">
-                                <span className="font-medium text-[#1D4ED8]">
-                                  {q.category} • {q.difficulty_level}
+                                <span className="font-medium text-[#176B87]">
+                                  {q.category} · {q.difficulty_level}
                                 </span>
-                                <span className="text-[#64748B] inline-flex items-center gap-1">
+                                <span className="text-[#657780] inline-flex items-center gap-1">
                                   <Clock className="w-3 h-3" />
                                   {q.response_time}
                                 </span>
                               </div>
-                              <p className="text-[13px] font-medium text-[#111827] leading-snug">
+                              <p className="text-[12.5px] font-medium text-[#20313B] leading-snug">
                                 {q.question_text}
                               </p>
                             </div>

@@ -27,7 +27,7 @@ function AudioButton({ audioUrl }) {
   }
   if (url) return <audio controls src={url} className="w-full h-8 mt-1.5" />;
   return (
-    <button type="button" onClick={load} className="inline-flex items-center gap-1 text-[11px] text-[#7C3AED] hover:underline mt-1">
+    <button type="button" onClick={load} className="inline-flex items-center gap-1 text-[11px] font-medium text-[#176B87] hover:text-[#10566F] hover:underline mt-1">
       <Volume2 className="w-3.5 h-3.5" />
       Play voice clip
     </button>
@@ -98,7 +98,7 @@ export default function AssessmentLeaderboardPanel({ jobs = [], selectedJobId = 
 
   if (jobs.length === 0) {
     return (
-      <div className="rc-panel p-6 text-center text-[13px] text-[#64748B]">
+      <div className="rc-panel p-6 text-center text-[13px] text-[#657780]">
         Post a job requisition and publish an official assessment to populate the ranked leaderboard.
       </div>
     );
@@ -108,8 +108,8 @@ export default function AssessmentLeaderboardPanel({ jobs = [], selectedJobId = 
 
   return (
     <div className="space-y-5">
-      <div className="rc-panel p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <div className="rc-panel px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <select
             value={jobId}
             onChange={(e) => {
@@ -117,7 +117,7 @@ export default function AssessmentLeaderboardPanel({ jobs = [], selectedJobId = 
               else setLocalJobId(e.target.value);
               setDetail(null);
             }}
-            className="rc-input h-9 text-[12px] min-w-[220px]"
+            className="rc-input h-9 text-[12px] w-auto min-w-[220px]"
           >
             {jobs.map((j) => (
               <option key={j.job_id} value={String(j.job_id)}>
@@ -125,7 +125,7 @@ export default function AssessmentLeaderboardPanel({ jobs = [], selectedJobId = 
               </option>
             ))}
           </select>
-          <span className="text-[11px] text-[#64748B]">
+          <span className="text-[12px] text-[#657780]">
             Official published assessment results only (practice mocks excluded)
           </span>
         </div>
@@ -137,116 +137,118 @@ export default function AssessmentLeaderboardPanel({ jobs = [], selectedJobId = 
       </div>
 
       {msg && (
-        <div className="p-3 rounded-[8px] bg-blue-50 border border-blue-200 text-[#1D4ED8] text-[12px]">
+        <div className="px-4 py-2.5 rounded-[8px] bg-[#EAF1F4] border border-[#DCE5E9] text-[#176B87] text-[12px]">
           {msg}
         </div>
       )}
 
       {/* Summary KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rc-card p-4">
-          <div className="flex items-center justify-between text-[11px] uppercase text-[#64748B] font-semibold">
+      <div className="rc-metric-strip grid-cols-1 sm:grid-cols-3">
+        <div className="px-5 py-4">
+          <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-[#657780] font-medium">
             <span>Completed Official Runs</span>
-            <Users className="w-4 h-4 text-[#2563EB]" />
+            <Users className="w-3.5 h-3.5 text-[#91A0A8]" />
           </div>
-          <div className="text-[24px] font-semibold text-[#111827] mt-1 tabular-nums">
+          <div className="text-[22px] font-semibold text-[#20313B] mt-1 tabular-nums">
             {board?.total_completed ?? 0}
           </div>
         </div>
-        <div className="rc-card p-4">
-          <div className="flex items-center justify-between text-[11px] uppercase text-[#64748B] font-semibold">
+        <div className="px-5 py-4">
+          <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-[#657780] font-medium">
             <span>Average Composite Score</span>
-            <Award className="w-4 h-4 text-[#059669]" />
+            <Award className="w-3.5 h-3.5 text-[#91A0A8]" />
           </div>
-          <div className="text-[24px] font-semibold text-[#059669] mt-1 tabular-nums">
+          <div className="text-[22px] font-semibold text-[#176B87] mt-1 tabular-nums">
             {board?.avg_score ?? 0}%
           </div>
         </div>
-        <div className="rc-card p-4">
-          <div className="flex items-center justify-between text-[11px] uppercase text-[#64748B] font-semibold">
+        <div className="px-5 py-4">
+          <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-[#657780] font-medium">
             <span>Pass Rate</span>
-            <CheckCircle2 className="w-4 h-4 text-[#7C3AED]" />
+            <CheckCircle2 className="w-3.5 h-3.5 text-[#91A0A8]" />
           </div>
-          <div className="text-[24px] font-semibold text-[#7C3AED] mt-1 tabular-nums">
+          <div className="text-[22px] font-semibold text-[#25836D] mt-1 tabular-nums">
             {board?.pass_rate_pct ?? 0}%
           </div>
         </div>
       </div>
 
       {/* Leaderboard Table */}
-      <div className="rc-panel p-5 space-y-3">
-        <h3 className="text-[14px] font-semibold text-[#111827] pb-2 border-b border-[#E2E8F0]">
-          Official Candidate Leaderboard — {board?.job_title || ''}
-        </h3>
+      <div className="rc-panel overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#DCE5E9]">
+          <h3 className="text-[14px] font-semibold text-[#20313B]">
+            Official Candidate Leaderboard — {board?.job_title || ''}
+          </h3>
+        </div>
 
         {loading ? (
-          <p className="text-[12px] text-[#64748B]">Loading leaderboard...</p>
+          <p className="p-5 text-[12px] text-[#657780]">Loading leaderboard...</p>
         ) : entries.length === 0 ? (
-          <p className="text-[12px] text-[#64748B]">
+          <p className="p-5 text-[12px] text-[#657780]">
             No candidates have completed the official assessment for this role yet.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-[12px]">
-              <thead className="text-[#64748B] uppercase text-[10px] border-b border-[#E2E8F0]">
+          <div className="overflow-x-auto rc-scroll">
+            <table className="rc-table text-[12px]">
+              <thead>
                 <tr>
-                  <th className="py-2 pr-2">Rank</th>
-                  <th className="py-2 pr-3">Candidate</th>
-                  <th className="py-2 pr-3">Overall</th>
-                  <th className="py-2 pr-2">MCQ</th>
-                  <th className="py-2 pr-2">Voice</th>
-                  <th className="py-2 pr-2">Coding</th>
-                  <th className="py-2 pr-2">Written</th>
-                  <th className="py-2 pr-3">Stage</th>
-                  <th className="py-2 text-right">Actions</th>
+                  <th>Rank</th>
+                  <th>Candidate</th>
+                  <th>Overall</th>
+                  <th>MCQ</th>
+                  <th>Voice</th>
+                  <th>Coding</th>
+                  <th>Written</th>
+                  <th>Stage</th>
+                  <th className="text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E2E8F0]">
+              <tbody>
                 {entries.map((e) => (
-                  <tr key={e.attempt_id} className="hover:bg-[#F8FAFC]">
-                    <td className="py-2.5 pr-2 font-bold text-[#111827] tabular-nums">
+                  <tr key={e.attempt_id}>
+                    <td className="font-semibold text-[#20313B] tabular-nums">
                       <span
-                        className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-[11px] ${
+                        className={`inline-flex items-center justify-center w-6 h-6 rounded-[6px] text-[11px] border ${
                           e.rank === 1
-                            ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                            : 'bg-[#F1F5F9] text-[#475569]'
+                            ? 'bg-[#FFF0E8] text-[#8C4422] border-[#FFD6C0]'
+                            : 'bg-[#EAF1F4] text-[#657780] border-[#DCE5E9]'
                         }`}
                       >
                         {e.rank}
                       </span>
                     </td>
-                    <td className="py-2.5 pr-3">
-                      <div className="font-semibold text-[#111827]">{e.candidate_name}</div>
-                      <div className="text-[11px] text-[#64748B]">{e.candidate_email}</div>
+                    <td>
+                      <div className="font-semibold text-[#20313B]">{e.candidate_name}</div>
+                      <div className="text-[11px] text-[#657780]">{e.candidate_email}</div>
                     </td>
-                    <td className="py-2.5 pr-3">
-                      <span className="font-bold text-[#2563EB] text-[14px] tabular-nums">{e.overall_score}%</span>
-                      <div className="text-[10px] text-[#64748B]">{e.total_points_earned}/{e.total_points_possible} pts</div>
+                    <td>
+                      <span className="font-semibold text-[#176B87] text-[13px] tabular-nums">{e.overall_score}%</span>
+                      <div className="text-[10px] text-[#657780] tabular-nums">{e.total_points_earned}/{e.total_points_possible} pts</div>
                     </td>
-                    <td className="py-2.5 pr-2 tabular-nums">{e.mcq_score != null ? `${e.mcq_score}%` : '—'}</td>
-                    <td className="py-2.5 pr-2 tabular-nums">{e.voice_score != null ? `${e.voice_score}%` : '—'}</td>
-                    <td className="py-2.5 pr-2 tabular-nums">{e.coding_score != null ? `${e.coding_score}%` : '—'}</td>
-                    <td className="py-2.5 pr-2 tabular-nums">{e.written_score != null ? `${e.written_score}%` : '—'}</td>
-                    <td className="py-2.5 pr-3">
-                      <span className="px-2 py-0.5 rounded bg-[#F1F5F9] text-[#334155] text-[11px] font-medium">
+                    <td className="tabular-nums">{e.mcq_score != null ? `${e.mcq_score}%` : '—'}</td>
+                    <td className="tabular-nums">{e.voice_score != null ? `${e.voice_score}%` : '—'}</td>
+                    <td className="tabular-nums">{e.coding_score != null ? `${e.coding_score}%` : '—'}</td>
+                    <td className="tabular-nums">{e.written_score != null ? `${e.written_score}%` : '—'}</td>
+                    <td>
+                      <span className="rc-tag">
                         {e.match_status}
                       </span>
                     </td>
-                    <td className="py-2.5 text-right whitespace-nowrap space-x-2">
-                      <button type="button" onClick={() => handleInspect(e.attempt_id)} className="text-[#2563EB] font-medium hover:underline inline-flex items-center gap-0.5">
+                    <td className="text-right whitespace-nowrap space-x-2.5">
+                      <button type="button" onClick={() => handleInspect(e.attempt_id)} className="text-[#176B87] font-medium hover:text-[#10566F] hover:underline inline-flex items-center gap-0.5">
                         <Eye className="w-3.5 h-3.5" /> Review
                       </button>
                       {e.match_id && (
                         <>
-                          <button type="button" onClick={() => handleDecision(e.match_id, 'Shortlisted', e.candidate_name)} className="text-[#059669] font-medium hover:underline">
+                          <button type="button" onClick={() => handleDecision(e.match_id, 'Shortlisted', e.candidate_name)} className="text-[#25836D] font-medium hover:underline">
                             Shortlist
                           </button>
-                          <button type="button" onClick={() => handleDecision(e.match_id, 'Hired', e.candidate_name)} className="text-[#111827] font-semibold hover:underline">
+                          <button type="button" onClick={() => handleDecision(e.match_id, 'Hired', e.candidate_name)} className="text-[#20313B] font-semibold hover:underline">
                             Hire
                           </button>
                         </>
                       )}
-                      <button type="button" onClick={() => handleReset(e.attempt_id, e.candidate_name)} className="text-[#D97706] hover:underline inline-flex items-center gap-0.5" title="Reset attempt so candidate can retake">
+                      <button type="button" onClick={() => handleReset(e.attempt_id, e.candidate_name)} className="text-[#B77932] hover:underline inline-flex items-center gap-0.5" title="Reset attempt so candidate can retake">
                         <RotateCcw className="w-3 h-3" /> Retake
                       </button>
                     </td>
@@ -260,47 +262,47 @@ export default function AssessmentLeaderboardPanel({ jobs = [], selectedJobId = 
 
       {/* Inspect Full Mixed-Format Response Breakdown */}
       {detail && (
-        <div className="rc-panel p-5 space-y-4 border-blue-200">
-          <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#E2E8F0]">
+        <div className="rc-panel overflow-hidden border-[#C4D2D8]">
+          <div className="px-5 py-4 flex items-start justify-between gap-2 border-b border-[#DCE5E9] bg-[#F7F9FA]">
             <div>
-              <h4 className="text-[15px] font-semibold text-[#111827]">
+              <h4 className="text-[15px] font-semibold text-[#20313B]">
                 {detail.candidate_name} — Official Assessment Breakdown ({detail.overall_score}%)
               </h4>
-              <p className="text-[12px] text-[#64748B]">{detail.summary}</p>
+              <p className="text-[12px] text-[#657780] mt-0.5">{detail.summary}</p>
             </div>
-            <button type="button" onClick={() => setDetail(null)} className="rc-btn-secondary h-7 px-2 text-[11px]">
+            <button type="button" onClick={() => setDetail(null)} className="rc-btn-secondary h-8 px-2.5 text-[11px]">
               <X className="w-3.5 h-3.5" /> Close
             </button>
           </div>
 
-          <div className="space-y-3">
+          <div className="divide-y divide-[#DCE5E9]">
             {(detail.questions || []).map((q, idx) => {
               const r = (detail.responses || []).find((x) => x.question_id === q.question_id);
               return (
-                <div key={q.question_id} className="p-3.5 rounded-[8px] bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5 text-[12px]">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="font-semibold text-[#111827]">
+                <div key={q.question_id} className="px-5 py-4 space-y-2 text-[12px]">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="font-semibold text-[#20313B]">
                       Q{idx + 1} [{q.question_type.toUpperCase()}]: {q.question_text}
                     </div>
-                    <span className="px-2 py-0.5 rounded bg-white border border-[#E2E8F0] font-semibold text-[#2563EB] flex-shrink-0">
+                    <span className="px-2 py-0.5 rounded-[6px] bg-[#EAF1F4] border border-[#DCE5E9] font-semibold text-[#176B87] flex-shrink-0 tabular-nums">
                       {r ? `${r.points_earned}/${q.points} pts` : `0/${q.points} pts`}
                     </span>
                   </div>
                   {r ? (
                     <>
-                      <div className="p-2 rounded bg-white border border-[#E2E8F0] font-mono text-[11px] whitespace-pre-wrap text-[#334155]">
+                      <div className="p-2.5 rounded-[8px] bg-[#F7F9FA] border border-[#DCE5E9] font-mono text-[11px] whitespace-pre-wrap text-[#20313B]">
                         {r.transcript_text || r.answer_text || '(empty)'}
                       </div>
                       {r.has_audio && r.audio_url && <AudioButton audioUrl={r.audio_url} />}
                       {r.execution_result && (
-                        <div className="text-[11px] font-semibold text-[#059669]">
+                        <div className="text-[11px] font-medium text-[#25836D]">
                           Tests Passed: {r.execution_result.passed_count}/{r.execution_result.total_count}
                         </div>
                       )}
-                      {r.feedback && <p className="text-[#475569]">{r.feedback}</p>}
+                      {r.feedback && <p className="text-[#657780]">{r.feedback}</p>}
                     </>
                   ) : (
-                    <p className="text-[#94A3B8] italic">Not answered.</p>
+                    <p className="text-[#91A0A8] italic">Not answered.</p>
                   )}
                 </div>
               );

@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Clock,
-  Sparkles,
   Award,
   RotateCcw,
   Eye,
@@ -318,25 +317,24 @@ export default function InterviewSimulatorPanel({
   return (
     <div className="space-y-6">
       {error && (
-        <div className="p-3.5 rounded-[10px] bg-red-50 border border-red-200 text-[#DC2626] text-[13px] flex items-center gap-2">
+        <div className="px-4 py-3 rounded-[10px] bg-[#F9EBEB] border border-[#E7CACA] text-[#C45D5D] text-[13px] flex items-center gap-2">
           <AlertCircle className="w-4 h-4 flex-shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {/* Setup / Launch New Simulation */}
-      <form onSubmit={handleStartSimulation} className="rc-panel p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E2E8F0]">
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 text-[#475569] border border-[#CBD5E1] text-[11px] font-semibold mb-1.5">
-              <span>Private Practice Mode — Visible Only to You (Does Not Affect Hiring Status)</span>
+      <form onSubmit={handleStartSimulation} className="space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-[18px] font-semibold text-[#20313B]">Interview Practice</h2>
+              <span className="inline-flex items-center px-2 py-0.5 rounded-[6px] bg-[#EAF1F4] text-[#657780] border border-[#DCE5E9] text-[11px] font-medium">
+                Private · Visible only to you
+              </span>
             </div>
-            <h2 className="text-[15px] font-semibold text-[#111827] flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#2563EB]" />
-              <span>AI Mock Interview Studio — Choose Practice Format</span>
-            </h2>
-            <p className="text-[12px] text-[#64748B] mt-0.5">
-              Practice role-specific Open-Ended Q&amp;A, Multiple Choice Questions (MCQs), or Live Python Coding Challenges freely before taking Official Assessments.
+            <p className="text-[13px] text-[#657780]">
+              Prepare for technical interviews through personalized simulations. Practice freely before taking official assessments.
             </p>
           </div>
           {activeSession && (
@@ -355,113 +353,117 @@ export default function InterviewSimulatorPanel({
           )}
         </div>
 
-        {/* 3 Mode Selection Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {INTERVIEW_MODES.map((m) => {
-            const Icon = m.icon;
-            const selected = interviewMode === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setInterviewMode(m.id)}
-                className={`p-3.5 rounded-[10px] border text-left transition-all ${
-                  selected
-                    ? 'bg-[#EFF6FF] border-[#2563EB] ring-2 ring-blue-500/10'
-                    : 'bg-[#F8FAFC] hover:bg-white border-[#E2E8F0]'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <div
-                    className={`w-7 h-7 rounded-[7px] flex items-center justify-center ${
-                      selected ? 'bg-[#2563EB] text-white' : 'bg-white border border-[#E2E8F0] text-[#475569]'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
+        <div className="rc-panel overflow-hidden">
+          {/* Compact 3-Mode Selector */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#DCE5E9] border-b border-[#DCE5E9]">
+            {INTERVIEW_MODES.map((m) => {
+              const Icon = m.icon;
+              const selected = interviewMode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setInterviewMode(m.id)}
+                  className={`px-5 py-3.5 text-left transition-colors relative ${
+                    selected
+                      ? 'bg-[#EAF1F4]/70'
+                      : 'bg-white hover:bg-[#F7F9FA]'
+                  }`}
+                >
+                  {selected && (
+                    <span className="absolute inset-x-0 top-0 h-[2px] bg-[#176B87]" aria-hidden="true" />
+                  )}
+                  <div className="flex items-center gap-2">
+                    <Icon className={`w-4 h-4 ${selected ? 'text-[#176B87]' : 'text-[#657780]'}`} />
+                    <span className={`font-semibold text-[13px] ${selected ? 'text-[#176B87]' : 'text-[#20313B]'}`}>
+                      {m.label}
+                    </span>
                   </div>
-                  <span className="font-semibold text-[13px] text-[#111827]">{m.label}</span>
-                </div>
-                <p className="text-[11px] text-[#64748B] mt-1.5 leading-snug">{m.desc}</p>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-[12px]">
-          <div className="md:col-span-2">
-            <label className="block font-semibold text-[#111827] mb-1">Target Role Requisition</label>
-            <select
-              value={selectedJobId}
-              onChange={(e) => setSelectedJobId(e.target.value)}
-              className="rc-input"
-              required
-            >
-              <option value="">Select job role...</option>
-              {jobOptions.map((j) => (
-                <option key={j.job_id} value={String(j.job_id)}>
-                  {j.job_title} {j.department ? `(${j.department})` : ''}
-                </option>
-              ))}
-            </select>
+                  <p className="text-[11px] text-[#657780] mt-1 leading-snug pl-6">{m.desc}</p>
+                </button>
+              );
+            })}
           </div>
 
-          <div>
-            <label className="block font-semibold text-[#111827] mb-1">Difficulty Tier</label>
-            <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="rc-input">
-              <option value="Mixed">Mixed (Progressive)</option>
-              <option value="Basic">Basic (Foundational)</option>
-              <option value="Intermediate">Intermediate (Applied)</option>
-              <option value="Advanced">Advanced (System Design)</option>
-            </select>
-          </div>
+          {/* Configuration Area */}
+          <div className="p-5 space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-[12px]">
+              <div className="md:col-span-2">
+                <label className="rc-label">Target Role Requisition</label>
+                <select
+                  value={selectedJobId}
+                  onChange={(e) => setSelectedJobId(e.target.value)}
+                  className="rc-input"
+                  required
+                >
+                  <option value="">Select job role...</option>
+                  {jobOptions.map((j) => (
+                    <option key={j.job_id} value={String(j.job_id)}>
+                      {j.job_title} {j.department ? `(${j.department})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          <div>
-            <label className="block font-semibold text-[#111827] mb-1">
-              {interviewMode === 'coding' ? 'Challenges' : 'Questions'}
-            </label>
-            <select
-              value={numQuestions}
-              onChange={(e) => setNumQuestions(Number(e.target.value))}
-              className="rc-input"
-            >
-              {interviewMode === 'coding' ? (
-                <>
-                  <option value={1}>1 Coding Problem</option>
-                  <option value={2}>2 Coding Problems</option>
-                  <option value={3}>3 Coding Problems</option>
-                </>
+              <div>
+                <label className="rc-label">Difficulty Tier</label>
+                <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="rc-input">
+                  <option value="Mixed">Mixed (Progressive)</option>
+                  <option value="Basic">Basic (Foundational)</option>
+                  <option value="Intermediate">Intermediate (Applied)</option>
+                  <option value="Advanced">Advanced (System Design)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="rc-label">
+                  {interviewMode === 'coding' ? 'Challenges' : 'Questions'}
+                </label>
+                <select
+                  value={numQuestions}
+                  onChange={(e) => setNumQuestions(Number(e.target.value))}
+                  className="rc-input"
+                >
+                  {interviewMode === 'coding' ? (
+                    <>
+                      <option value={1}>1 Coding Problem</option>
+                      <option value={2}>2 Coding Problems</option>
+                      <option value={3}>3 Coding Problems</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value={3}>3 Questions (Quick)</option>
+                      <option value={4}>4 Questions (Standard)</option>
+                      <option value={5}>5 Questions (Comprehensive)</option>
+                    </>
+                  )}
+                </select>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              {interviewMode !== 'coding' ? (
+                <label className="flex items-center gap-2 text-[12px] text-[#657780] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={useAiQuestions}
+                    onChange={(e) => setUseAiQuestions(e.target.checked)}
+                    className="rounded border-[#C4D2D8] accent-[#176B87]"
+                  />
+                  <span>Use AI Question Generator (automatically falls back offline)</span>
+                </label>
               ) : (
-                <>
-                  <option value={3}>3 Questions (Quick)</option>
-                  <option value={4}>4 Questions (Standard)</option>
-                  <option value={5}>5 Questions (Comprehensive)</option>
-                </>
+                <span className="text-[12px] text-[#657780]">
+                  Sandboxed Python 3 execution · Automated visible + hidden test grading
+                </span>
               )}
-            </select>
+
+              <button type="submit" disabled={starting || !selectedJobId} className="rc-btn-primary">
+                <Play className="w-4 h-4" />
+                <span>{starting ? 'Preparing Session...' : 'Start Simulation'}</span>
+              </button>
+            </div>
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          {interviewMode !== 'coding' ? (
-            <label className="flex items-center gap-2 text-[12px] text-[#475569] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={useAiQuestions}
-                onChange={(e) => setUseAiQuestions(e.target.checked)}
-                className="rounded border-[#CBD5E1]"
-              />
-              <span>Use AI Question Generator (automatically falls back offline)</span>
-            </label>
-          ) : (
-            <span className="text-[12px] text-[#64748B]">
-              Sandboxed Python 3 execution • Automated visible + hidden test grading
-            </span>
-          )}
-
-          <button type="submit" disabled={starting || !selectedJobId} className="rc-btn-primary">
-            <Play className="w-4 h-4" />
-            <span>{starting ? 'Preparing Session...' : 'Start Simulation'}</span>
-          </button>
         </div>
       </form>
 
@@ -473,21 +475,21 @@ export default function InterviewSimulatorPanel({
           ) : (
             currentTurn && (
               <div className="rc-panel p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E2E8F0]">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-1 rounded-[6px] bg-[#111827] text-white text-[11px] font-semibold tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#DCE5E9]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-2.5 py-1 rounded-[6px] bg-[#20313B] text-white text-[11px] font-medium tabular-nums">
                       {activeTurnType === 'coding' ? 'Challenge' : 'Question'} {currentTurnIdx + 1} / {activeSession.turns.length}
                     </span>
-                    <span className="px-2 py-0.5 rounded-[6px] bg-[#EFF6FF] text-[#1D4ED8] border border-blue-200 text-[11px] font-medium">
+                    <span className="px-2 py-0.5 rounded-[6px] bg-[#EAF1F4] text-[#176B87] border border-[#DCE5E9] text-[11px] font-medium">
                       {currentTurn.category}
                     </span>
-                    <span className="px-2 py-0.5 rounded-[6px] bg-[#F1F5F9] text-[#475569] border border-[#E2E8F0] text-[11px] font-medium">
+                    <span className="px-2 py-0.5 rounded-[6px] bg-[#F7F9FA] text-[#657780] border border-[#DCE5E9] text-[11px] font-medium">
                       {currentTurn.difficulty_level}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <span className="text-[11px] text-[#64748B] inline-flex items-center gap-1">
+                    <span className="text-[11px] text-[#657780] inline-flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5" />
                       {currentTurn.response_time}
                     </span>
@@ -496,7 +498,7 @@ export default function InterviewSimulatorPanel({
                         type="button"
                         onClick={handleFinishEarly}
                         disabled={completing}
-                        className="rc-btn-secondary h-7 px-2.5 text-[11px]"
+                        className="rc-btn-secondary h-8 px-2.5 text-[11px]"
                       >
                         {completing ? 'Compiling...' : 'Finish & Generate Report'}
                       </button>
@@ -505,18 +507,18 @@ export default function InterviewSimulatorPanel({
                 </div>
 
                 {/* Question Statement */}
-                <div className="p-4 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] space-y-2.5">
-                  <p className="text-[14px] font-semibold text-[#111827] leading-relaxed whitespace-pre-line">
+                <div className="p-4 rounded-[10px] bg-[#F7F9FA] border border-[#DCE5E9] space-y-2.5">
+                  <p className="text-[14px] font-medium text-[#20313B] leading-relaxed whitespace-pre-line">
                     {currentTurn.question_text}
                   </p>
 
                   {activeTurnType === 'coding' && currentTurn.sample_cases?.length > 0 && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                       {currentTurn.sample_cases.map((sc, sIdx) => (
-                        <div key={sIdx} className="p-2.5 rounded-[8px] bg-white border border-[#E2E8F0] text-[11px] font-mono">
-                          <div className="text-[#64748B]">Sample {sIdx + 1}:</div>
-                          <div className="text-[#111827]">Input: {JSON.stringify(sc.input_args)}</div>
-                          <div className="text-[#059669]">Expected: {JSON.stringify(sc.expected)}</div>
+                        <div key={sIdx} className="p-2.5 rounded-[8px] bg-white border border-[#DCE5E9] text-[11px] font-mono">
+                          <div className="text-[#657780]">Sample {sIdx + 1}:</div>
+                          <div className="text-[#20313B]">Input: {JSON.stringify(sc.input_args)}</div>
+                          <div className="text-[#25836D]">Expected: {JSON.stringify(sc.expected)}</div>
                         </div>
                       ))}
                     </div>
@@ -524,11 +526,11 @@ export default function InterviewSimulatorPanel({
 
                   {currentTurn.expected_topics?.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                      <span className="text-[11px] text-[#64748B]">Key areas:</span>
+                      <span className="text-[11px] text-[#657780]">Key areas:</span>
                       {currentTurn.expected_topics.map((topic, tIdx) => (
                         <span
                           key={tIdx}
-                          className="px-2 py-0.5 rounded bg-white border border-[#E2E8F0] text-[11px] text-[#475569]"
+                          className="rc-tag bg-white"
                         >
                           {topic}
                         </span>
@@ -539,30 +541,30 @@ export default function InterviewSimulatorPanel({
 
                 {/* Evaluation Banner if Current Turn Evaluated */}
                 {lastEvaluation && lastEvaluation.turn_id === currentTurn.turn_id ? (
-                  <div className="p-4 rounded-[10px] bg-emerald-50/50 border border-emerald-200 space-y-3">
+                  <div className="p-4 rounded-[10px] bg-[#E8F4F0]/60 border border-[#CBE4DC] space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-[13px] font-semibold text-[#059669]">
+                      <div className="flex items-center gap-2 text-[13px] font-semibold text-[#25836D]">
                         <CheckCircle2 className="w-4 h-4" />
-                        <span>Evaluated • Score: {lastEvaluation.score}/100</span>
+                        <span>Evaluated · Score: {lastEvaluation.score}/100</span>
                       </div>
-                      <div className="flex items-center gap-2 text-[11px] text-[#475569]">
-                        <span>Tech: <strong>{lastEvaluation.technical_accuracy}%</strong></span>
-                        <span>•</span>
-                        <span>Clarity: <strong>{lastEvaluation.clarity_score}%</strong></span>
-                        <span>•</span>
-                        <span>Depth: <strong>{lastEvaluation.depth_score}%</strong></span>
+                      <div className="flex items-center gap-2 text-[11px] text-[#657780] tabular-nums">
+                        <span>Tech: <strong className="text-[#20313B]">{lastEvaluation.technical_accuracy}%</strong></span>
+                        <span>·</span>
+                        <span>Clarity: <strong className="text-[#20313B]">{lastEvaluation.clarity_score}%</strong></span>
+                        <span>·</span>
+                        <span>Depth: <strong className="text-[#20313B]">{lastEvaluation.depth_score}%</strong></span>
                       </div>
                     </div>
 
-                    <p className="text-[13px] text-[#111827] leading-relaxed">{lastEvaluation.feedback}</p>
+                    <p className="text-[13px] text-[#20313B] leading-relaxed">{lastEvaluation.feedback}</p>
 
                     {lastEvaluation.missed_concepts?.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                        <span className="text-[#D97706] font-semibold">Concepts to expand:</span>
+                        <span className="text-[#8C4422] font-medium">Concepts to expand:</span>
                         {lastEvaluation.missed_concepts.map((mc, mIdx) => (
                           <span
                             key={mIdx}
-                            className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-[#D97706]"
+                            className="rc-papaya-pill"
                           >
                             {mc}
                           </span>
@@ -571,7 +573,7 @@ export default function InterviewSimulatorPanel({
                     )}
 
                     {lastEvaluation.follow_up_question && (
-                      <div className="p-2.5 rounded-[8px] bg-white border border-blue-200 text-[12px] text-[#1D4ED8]">
+                      <div className="p-3 rounded-[8px] bg-white border border-[#DCE5E9] text-[12px] text-[#176B87]">
                         <strong>Follow-Up Probe:</strong> {lastEvaluation.follow_up_question}
                       </div>
                     )}
@@ -586,8 +588,8 @@ export default function InterviewSimulatorPanel({
                   <form onSubmit={handleSubmitAnswer} className="space-y-3">
                     {/* MODE B: MCQ OPTIONS */}
                     {activeTurnType === 'mcq' && (
-                      <div className="space-y-2.5">
-                        <label className="block text-[12px] font-semibold text-[#111827]">
+                      <div className="space-y-2">
+                        <label className="rc-label">
                           Select the best answer:
                         </label>
                         {(currentTurn.options || []).map((opt) => {
@@ -595,10 +597,10 @@ export default function InterviewSimulatorPanel({
                           return (
                             <label
                               key={opt.id}
-                              className={`flex items-start gap-3 p-3.5 rounded-[10px] border cursor-pointer transition-all text-[13px] ${
+                              className={`flex items-start gap-3 p-3.5 rounded-[8px] border cursor-pointer transition-colors text-[13px] ${
                                 isChosen
-                                  ? 'bg-[#EFF6FF] border-[#2563EB] text-[#111827]'
-                                  : 'bg-white hover:bg-[#F8FAFC] border-[#E2E8F0] text-[#334155]'
+                                  ? 'bg-[#EAF1F4] border-[#176B87] text-[#20313B]'
+                                  : 'bg-white hover:bg-[#F7F9FA] border-[#DCE5E9] text-[#20313B]'
                               }`}
                             >
                               <input
@@ -607,7 +609,7 @@ export default function InterviewSimulatorPanel({
                                 value={opt.id}
                                 checked={isChosen}
                                 onChange={() => setSelectedOption(opt.id)}
-                                className="mt-0.5"
+                                className="mt-0.5 accent-[#176B87]"
                               />
                               <span>
                                 <strong className="mr-1.5">{opt.id}.</strong>
@@ -623,14 +625,14 @@ export default function InterviewSimulatorPanel({
                     {activeTurnType === 'coding' && (
                       <div className="space-y-2.5">
                         <div className="flex items-center justify-between">
-                          <label className="text-[12px] font-semibold text-[#111827] flex items-center gap-1.5">
-                            <Code2 className="w-4 h-4 text-[#2563EB]" />
+                          <label className="text-[12px] font-semibold text-[#20313B] flex items-center gap-1.5">
+                            <Code2 className="w-4 h-4 text-[#176B87]" />
                             <span>Python 3 Solution Editor</span>
                           </label>
                           <button
                             type="button"
                             onClick={() => setCodeDraft(currentTurn.starter_code || '')}
-                            className="text-[11px] text-[#64748B] hover:text-[#111827]"
+                            className="text-[11px] text-[#657780] hover:text-[#20313B]"
                           >
                             Reset Starter Code
                           </button>
@@ -654,21 +656,21 @@ export default function InterviewSimulatorPanel({
                               });
                             }
                           }}
-                          className="w-full p-3.5 rounded-[10px] border border-[#CBD5E1] bg-[#0F172A] text-[#F8FAFC] font-mono text-[12px] leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                          className="w-full p-3.5 rounded-[10px] border border-[#20313B] bg-[#1B2A33] text-[#F7F9FA] font-mono text-[12px] leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#176B87]/40"
                         />
 
                         {codeTestResult && (
-                          <div className="p-3.5 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] space-y-2 text-[12px]">
+                          <div className="p-3.5 rounded-[10px] bg-[#F7F9FA] border border-[#DCE5E9] space-y-2 text-[12px]">
                             <div className="flex items-center justify-between font-semibold">
-                              <span className="flex items-center gap-1.5 text-[#111827]">
-                                <Terminal className="w-4 h-4 text-[#2563EB]" />
+                              <span className="flex items-center gap-1.5 text-[#20313B]">
+                                <Terminal className="w-4 h-4 text-[#176B87]" />
                                 <span>Test Runner Output</span>
                               </span>
                               <span
                                 className={
                                   codeTestResult.passed_count === codeTestResult.total_count && !codeTestResult.syntax_error
-                                    ? 'text-[#059669]'
-                                    : 'text-[#D97706]'
+                                    ? 'text-[#25836D]'
+                                    : 'text-[#B77932]'
                                 }
                               >
                                 {codeTestResult.passed_count}/{codeTestResult.total_count} Passed
@@ -676,7 +678,7 @@ export default function InterviewSimulatorPanel({
                             </div>
 
                             {(codeTestResult.syntax_error || codeTestResult.security_error) && (
-                              <div className="p-2.5 rounded bg-red-50 border border-red-200 text-[#DC2626] font-mono text-[11px]">
+                              <div className="p-2.5 rounded-[6px] bg-[#F9EBEB] border border-[#E7CACA] text-[#C45D5D] font-mono text-[11px]">
                                 {codeTestResult.security_error || codeTestResult.syntax_error}
                               </div>
                             )}
@@ -686,10 +688,10 @@ export default function InterviewSimulatorPanel({
                                 {codeTestResult.results.map((r) => (
                                   <div
                                     key={r.case}
-                                    className={`p-2 rounded border font-mono text-[11px] flex flex-wrap items-center justify-between gap-2 ${
+                                    className={`p-2 rounded-[6px] border font-mono text-[11px] flex flex-wrap items-center justify-between gap-2 ${
                                       r.passed
-                                        ? 'bg-emerald-50/50 border-emerald-200 text-[#059669]'
-                                        : 'bg-red-50/50 border-red-200 text-[#DC2626]'
+                                        ? 'bg-[#E8F4F0]/60 border-[#CBE4DC] text-[#25836D]'
+                                        : 'bg-[#F9EBEB]/60 border-[#E7CACA] text-[#C45D5D]'
                                     }`}
                                   >
                                     <span>
@@ -709,7 +711,7 @@ export default function InterviewSimulatorPanel({
                     {activeTurnType === 'conversational' && (
                       <div className="space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <label className="text-[12px] font-semibold text-[#111827]">
+                          <label className="text-[12px] font-semibold text-[#20313B]">
                             Your Structured Response
                           </label>
                           {speechSupported && (
@@ -718,7 +720,7 @@ export default function InterviewSimulatorPanel({
                                 value={speechLang}
                                 onChange={(e) => setSpeechLang(e.target.value)}
                                 disabled={isListening}
-                                className="h-7 px-2 rounded-[6px] border border-[#E2E8F0] bg-white text-[11px] text-[#334155]"
+                                className="rc-input h-7 w-auto px-2 text-[11px]"
                                 title="Dictation accent / locale"
                               >
                                 <option value="en-IN">en-IN</option>
@@ -729,13 +731,13 @@ export default function InterviewSimulatorPanel({
                               <button
                                 type="button"
                                 onClick={toggleVoiceDictation}
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] text-[11px] font-medium border transition-colors ${
+                                className={`inline-flex items-center gap-1.5 px-2.5 h-7 rounded-[6px] text-[11px] font-medium border transition-colors ${
                                   isListening
-                                    ? 'bg-rose-50 text-[#DC2626] border-rose-200'
-                                    : 'bg-white text-[#475569] border-[#E2E8F0] hover:bg-[#F8FAFC]'
+                                    ? 'bg-[#F9EBEB] text-[#C45D5D] border-[#E7CACA]'
+                                    : 'bg-white text-[#20313B] border-[#DCE5E9] hover:bg-[#F7F9FA]'
                                 }`}
                               >
-                                {isListening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5 text-[#2563EB]" />}
+                                {isListening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5 text-[#176B87]" />}
                                 <span>{isListening ? 'Stop Dictation' : 'Voice Dictate'}</span>
                               </button>
                             </div>
@@ -743,13 +745,13 @@ export default function InterviewSimulatorPanel({
                         </div>
 
                         {stt.error && (
-                          <div className="p-2 rounded-[6px] bg-amber-50 border border-amber-200 text-[#D97706] text-[11px]">
+                          <div className="p-2.5 rounded-[6px] bg-[#FBF1E4] border border-[#EDD8BC] text-[#B77932] text-[11px]">
                             {stt.error}
                           </div>
                         )}
 
                         {isListening && stt.interimText && (
-                          <div className="px-2.5 py-1.5 rounded-[6px] bg-blue-50/50 border border-dashed border-blue-300 text-[11px] text-[#1D4ED8] italic">
+                          <div className="px-3 py-2 rounded-[6px] bg-[#EAF1F4]/60 border border-dashed border-[#2C829C] text-[11px] text-[#176B87] italic">
                             Listening: {stt.interimText}
                           </div>
                         )}
@@ -766,7 +768,7 @@ export default function InterviewSimulatorPanel({
                     )}
 
                     {/* Navigation Pills & Submit Buttons */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#DCE5E9]">
                       <div className="flex items-center gap-1.5">
                         {activeSession.turns.map((t, idx) => (
                           <button
@@ -776,12 +778,12 @@ export default function InterviewSimulatorPanel({
                               setCurrentTurnIdx(idx);
                               setLastEvaluation(t.candidate_answer ? t : null);
                             }}
-                            className={`w-7 h-7 rounded-[6px] text-[11px] font-semibold border transition-colors ${
+                            className={`w-7 h-7 rounded-[6px] text-[11px] font-medium border transition-colors ${
                               idx === currentTurnIdx
-                                ? 'bg-[#2563EB] text-white border-[#2563EB]'
+                                ? 'bg-[#176B87] text-white border-[#176B87]'
                                 : t.candidate_answer
-                                ? 'bg-emerald-50 text-[#059669] border-emerald-200'
-                                : 'bg-white text-[#64748B] border-[#E2E8F0]'
+                                ? 'bg-[#E8F4F0] text-[#25836D] border-[#CBE4DC]'
+                                : 'bg-white text-[#657780] border-[#DCE5E9]'
                             }`}
                           >
                             {idx + 1}
@@ -797,7 +799,7 @@ export default function InterviewSimulatorPanel({
                             disabled={runningTests || !codeDraft.trim()}
                             className="rc-btn-secondary"
                           >
-                            <Terminal className="w-4 h-4 text-[#2563EB]" />
+                            <Terminal className="w-4 h-4 text-[#176B87]" />
                             <span>{runningTests ? 'Running Tests...' : 'Run Sample Tests'}</span>
                           </button>
                         )}
@@ -835,34 +837,59 @@ export default function InterviewSimulatorPanel({
 
       {/* Past Interview Reports & Sessions History */}
       {sessions.length > 0 && (
-        <div className="rc-panel p-5 space-y-3">
-          <h3 className="text-[14px] font-semibold text-[#111827] flex items-center gap-2 pb-2.5 border-b border-[#E2E8F0]">
-            <Award className="w-4 h-4 text-[#2563EB]" />
-            <span>Your Simulation Sessions & Reports ({sessions.length})</span>
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {sessions.map((s) => (
-              <div
-                key={s.session_id}
-                className="p-3.5 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-3"
-              >
-                <div>
-                  <div className="font-semibold text-[13px] text-[#111827]">{s.job_title}</div>
-                  <div className="text-[11px] text-[#64748B] mt-0.5">
-                    {(s.interview_mode || 'conversational').toUpperCase()} • {s.difficulty} • {s.answered_questions}/{s.total_questions} answered •{' '}
-                    {s.status === 'completed' ? `${s.overall_score}/100 (${s.readiness_level})` : 'In Progress'}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleResumeOrView(s.session_id)}
-                  className="rc-btn-secondary h-7 px-2.5 text-[11px] flex-shrink-0"
-                >
-                  <Eye className="w-3 h-3 text-[#2563EB]" />
-                  <span>{s.status === 'completed' ? 'View Report' : 'Resume'}</span>
-                </button>
-              </div>
-            ))}
+        <div className="rc-panel overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-[#DCE5E9] flex items-center gap-2">
+            <Award className="w-4 h-4 text-[#176B87]" />
+            <h3 className="text-[14px] font-semibold text-[#20313B]">
+              Previous Practice Sessions ({sessions.length})
+            </h3>
+          </div>
+          <div className="overflow-x-auto rc-scroll">
+            <table className="rc-table text-[12px]">
+              <thead>
+                <tr>
+                  <th>Job Role</th>
+                  <th>Format</th>
+                  <th>Difficulty</th>
+                  <th>Progress</th>
+                  <th>Status / Score</th>
+                  <th className="text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sessions.map((s) => (
+                  <tr key={s.session_id}>
+                    <td className="font-semibold text-[#20313B]">{s.job_title}</td>
+                    <td>
+                      <span className="rc-tag uppercase text-[10px]">
+                        {s.interview_mode || 'conversational'}
+                      </span>
+                    </td>
+                    <td className="text-[#657780]">{s.difficulty}</td>
+                    <td className="text-[#657780] tabular-nums">{s.answered_questions}/{s.total_questions} answered</td>
+                    <td className="tabular-nums">
+                      {s.status === 'completed' ? (
+                        <span className="font-semibold text-[#176B87]">
+                          {s.overall_score}/100 <span className="text-[#657780] font-normal">({s.readiness_level})</span>
+                        </span>
+                      ) : (
+                        <span className="text-[#B77932] font-medium">In Progress</span>
+                      )}
+                    </td>
+                    <td className="text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleResumeOrView(s.session_id)}
+                        className="inline-flex items-center gap-1 text-[#176B87] font-medium hover:text-[#10566F] hover:underline"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>{s.status === 'completed' ? 'View Report' : 'Resume'}</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       )}

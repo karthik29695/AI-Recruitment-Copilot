@@ -102,7 +102,7 @@ export default function RecruitmentAnalyticsDashboard({ refreshTrigger = 0 }) {
 
   if (loading) {
     return (
-      <div className="rc-panel p-8 text-center text-[13px] text-[#64748B]">
+      <div className="rc-panel p-8 text-center text-[13px] text-[#657780]">
         Loading unified recruitment analytics...
       </div>
     );
@@ -115,7 +115,7 @@ export default function RecruitmentAnalyticsDashboard({ refreshTrigger = 0 }) {
     <div className="space-y-6">
       {/* Header Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 bg-white p-1 rounded-[10px] border border-[#E2E8F0]">
+        <div className="inline-flex items-center gap-1 bg-white p-1 rounded-[10px] border border-[#DCE5E9]">
           {[
             { id: 'overview', label: 'Executive Funnel' },
             { id: 'insights', label: 'Skill Gaps & Modalities' },
@@ -127,8 +127,8 @@ export default function RecruitmentAnalyticsDashboard({ refreshTrigger = 0 }) {
               onClick={() => setSubTab(t.id)}
               className={`px-3 py-1.5 rounded-[7px] text-[12px] font-medium transition-colors ${
                 subTab === t.id
-                  ? 'bg-[#2563EB] text-white'
-                  : 'text-[#64748B] hover:text-[#111827] hover:bg-[#F8FAFC]'
+                  ? 'bg-[#EAF1F4] text-[#176B87] font-semibold'
+                  : 'text-[#657780] hover:text-[#20313B] hover:bg-[#F7F9FA]'
               }`}
             >
               {t.label}
@@ -159,53 +159,53 @@ export default function RecruitmentAnalyticsDashboard({ refreshTrigger = 0 }) {
       {/* SUB-TAB 1: EXECUTIVE OVERVIEW & HIRING FUNNEL */}
       {subTab === 'overview' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="rc-card p-4">
-              <div className="flex items-center justify-between text-[11px] font-semibold uppercase text-[#64748B]">
+          <div className="rc-metric-strip grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="px-5 py-4">
+              <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-[#657780]">
                 <span>Active Requisitions</span>
-                <Briefcase className="w-4 h-4 text-[#2563EB]" />
+                <Briefcase className="w-3.5 h-3.5 text-[#91A0A8]" />
               </div>
-              <div className="text-[24px] font-semibold text-[#111827] mt-1 tabular-nums">
+              <div className="text-[22px] font-semibold text-[#20313B] mt-1 tabular-nums">
                 {k.total_jobs}
               </div>
-              <span className="text-[12px] text-[#64748B]">{k.parsed_candidates} resumes parsed</span>
+              <span className="text-[12px] text-[#657780]">{k.parsed_candidates} resumes parsed</span>
             </div>
 
-            <div className="rc-card p-4">
-              <div className="flex items-center justify-between text-[11px] font-semibold uppercase text-[#64748B]">
+            <div className="px-5 py-4">
+              <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-[#657780]">
                 <span>Applications / Match</span>
-                <Users className="w-4 h-4 text-[#059669]" />
+                <Users className="w-3.5 h-3.5 text-[#91A0A8]" />
               </div>
-              <div className="text-[24px] font-semibold text-[#111827] mt-1 tabular-nums">
+              <div className="text-[22px] font-semibold text-[#20313B] mt-1 tabular-nums">
                 {k.total_applications}
               </div>
-              <span className="text-[12px] text-[#059669] font-medium">
-                Avg match: {k.avg_match_score}% • Shortlisted: {k.shortlisted_or_hired}
+              <span className="text-[12px] text-[#25836D] font-medium">
+                Avg match: {k.avg_match_score}% · Shortlisted: {k.shortlisted_or_hired}
               </span>
             </div>
 
-            <div className="rc-card p-4">
-              <div className="flex items-center justify-between text-[11px] font-semibold uppercase text-[#64748B]">
+            <div className="px-5 py-4">
+              <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-[#657780]">
                 <span>AI Interview &amp; Voice</span>
-                <Mic className="w-4 h-4 text-[#7C3AED]" />
+                <Mic className="w-3.5 h-3.5 text-[#91A0A8]" />
               </div>
-              <div className="text-[24px] font-semibold text-[#7C3AED] mt-1 tabular-nums">
+              <div className="text-[22px] font-semibold text-[#176B87] mt-1 tabular-nums">
                 {k.completed_interviews + k.completed_voice_screenings}
               </div>
-              <span className="text-[12px] text-[#64748B]">
-                Interview: {k.avg_interview_score} • Voice: {k.avg_voice_score}
+              <span className="text-[12px] text-[#657780]">
+                Interview: {k.avg_interview_score} · Voice: {k.avg_voice_score}
               </span>
             </div>
 
-            <div className="rc-card p-4">
-              <div className="flex items-center justify-between text-[11px] font-semibold uppercase text-[#64748B]">
+            <div className="px-5 py-4">
+              <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-[#657780]">
                 <span>User Satisfaction</span>
-                <Star className="w-4 h-4 text-amber-500" />
+                <Star className="w-3.5 h-3.5 text-[#FFAB80]" />
               </div>
-              <div className="text-[24px] font-semibold text-[#111827] mt-1 tabular-nums">
+              <div className="text-[22px] font-semibold text-[#20313B] mt-1 tabular-nums">
                 {k.avg_satisfaction_pct != null ? `${k.avg_satisfaction_pct}%` : '—'}
               </div>
-              <span className="text-[12px] text-[#64748B]">
+              <span className="text-[12px] text-[#657780]">
                 {k.feedback_count > 0
                   ? `${k.avg_rating}/5 from ${k.feedback_count} rating(s)`
                   : 'Submit rating below to track CSAT'}
@@ -215,14 +215,14 @@ export default function RecruitmentAnalyticsDashboard({ refreshTrigger = 0 }) {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div className="lg:col-span-6 rc-panel p-5 space-y-3">
-              <h3 className="text-[14px] font-semibold text-[#111827] pb-2 border-b border-[#E2E8F0]">
+              <h3 className="text-[14px] font-semibold text-[#20313B] pb-2.5 border-b border-[#DCE5E9]">
                 Hiring Funnel Conversion
               </h3>
               <HiringFunnelChart funnel={overview.hiring_funnel} />
             </div>
 
             <div className="lg:col-span-6 rc-panel p-5 space-y-3">
-              <h3 className="text-[14px] font-semibold text-[#111827] pb-2 border-b border-[#E2E8F0]">
+              <h3 className="text-[14px] font-semibold text-[#20313B] pb-2.5 border-b border-[#DCE5E9]">
                 Candidate–Job Match Score Distribution
               </h3>
               <ScoreHistogramChart distribution={overview.match_score_distribution} />
@@ -230,40 +230,42 @@ export default function RecruitmentAnalyticsDashboard({ refreshTrigger = 0 }) {
           </div>
 
           {/* Per-Role Pipeline Velocity Table */}
-          <div className="rc-panel p-5 space-y-3">
-            <h3 className="text-[14px] font-semibold text-[#111827] pb-2 border-b border-[#E2E8F0]">
-              Role-Level Pipeline Performance
-            </h3>
+          <div className="rc-panel overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#DCE5E9]">
+              <h3 className="text-[14px] font-semibold text-[#20313B]">
+                Role-Level Pipeline Performance
+              </h3>
+            </div>
             {overview.role_pipeline?.length === 0 ? (
-              <p className="text-[12px] text-[#64748B]">Post a job requisition to populate pipeline analytics.</p>
+              <p className="p-5 text-[12px] text-[#657780]">Post a job requisition to populate pipeline analytics.</p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-[12px]">
-                  <thead className="text-[#64748B] uppercase text-[10px] border-b border-[#E2E8F0]">
+              <div className="overflow-x-auto rc-scroll">
+                <table className="rc-table text-[12px]">
+                  <thead>
                     <tr>
-                      <th className="py-2 pr-3">Job Title</th>
-                      <th className="py-2 pr-3">Department</th>
-                      <th className="py-2 pr-3">Applicants</th>
-                      <th className="py-2 pr-3">Avg Match</th>
-                      <th className="py-2 pr-3">Interview Avg</th>
-                      <th className="py-2 pr-3">Voice Avg</th>
-                      <th className="py-2">Shortlisted/Hired</th>
+                      <th>Job Title</th>
+                      <th>Department</th>
+                      <th>Applicants</th>
+                      <th>Avg Match</th>
+                      <th>Interview Avg</th>
+                      <th>Voice Avg</th>
+                      <th>Shortlisted/Hired</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E2E8F0]">
+                  <tbody>
                     {overview.role_pipeline.map((r) => (
-                      <tr key={r.job_id} className="hover:bg-[#F8FAFC]">
-                        <td className="py-2 pr-3 font-semibold text-[#111827]">{r.job_title}</td>
-                        <td className="py-2 pr-3 text-[#64748B]">{r.department}</td>
-                        <td className="py-2 pr-3 tabular-nums">{r.applicants}</td>
-                        <td className="py-2 pr-3 font-medium text-[#2563EB] tabular-nums">{r.avg_match_score}%</td>
-                        <td className="py-2 pr-3 tabular-nums">
+                      <tr key={r.job_id}>
+                        <td className="font-semibold text-[#20313B]">{r.job_title}</td>
+                        <td className="text-[#657780]">{r.department}</td>
+                        <td className="tabular-nums">{r.applicants}</td>
+                        <td className="font-medium text-[#176B87] tabular-nums">{r.avg_match_score}%</td>
+                        <td className="tabular-nums">
                           {r.avg_interview_score != null ? `${r.avg_interview_score}/100` : '—'}
                         </td>
-                        <td className="py-2 pr-3 tabular-nums">
+                        <td className="tabular-nums">
                           {r.avg_voice_score != null ? `${r.avg_voice_score}/100` : '—'}
                         </td>
-                        <td className="py-2 font-semibold text-[#059669] tabular-nums">{r.shortlisted_count}</td>
+                        <td className="font-semibold text-[#25836D] tabular-nums">{r.shortlisted_count}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -280,7 +282,7 @@ export default function RecruitmentAnalyticsDashboard({ refreshTrigger = 0 }) {
       {subTab === 'insights' && (
         <div className="space-y-6">
           <div className="rc-panel p-5 space-y-4">
-            <h3 className="text-[14px] font-semibold text-[#111827] pb-2 border-b border-[#E2E8F0]">
+            <h3 className="text-[14px] font-semibold text-[#20313B] pb-2.5 border-b border-[#DCE5E9]">
               Skill-Gap Intelligence Across Evaluated Candidates
             </h3>
             <SkillGapBarChart
@@ -291,52 +293,54 @@ export default function RecruitmentAnalyticsDashboard({ refreshTrigger = 0 }) {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div className="lg:col-span-7 rc-panel p-5 space-y-3">
-              <h3 className="text-[14px] font-semibold text-[#111827] pb-2 border-b border-[#E2E8F0] flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-[#2563EB]" />
+              <h3 className="text-[14px] font-semibold text-[#20313B] pb-2.5 border-b border-[#DCE5E9] flex items-center gap-2">
+                <BarChart3 className="w-4 h-4 text-[#176B87]" />
                 <span>Assessment Modality Comparison</span>
               </h3>
               <ModalityBreakdownChart modalities={overview.assessment_modalities} />
             </div>
 
-            <div className="lg:col-span-5 rc-panel p-5 space-y-3 text-[12px]">
-              <h3 className="text-[14px] font-semibold text-[#111827] pb-2 border-b border-[#E2E8F0] flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-[#059669]" />
+            <div className="lg:col-span-5 rc-panel p-5 space-y-4 text-[12px]">
+              <h3 className="text-[14px] font-semibold text-[#20313B] pb-2.5 border-b border-[#DCE5E9] flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#25836D]" />
                 <span>ATS Integration Health</span>
               </h3>
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="p-3 rounded-[8px] bg-[#F8FAFC] border border-[#E2E8F0]">
-                  <div className="text-[10px] uppercase text-[#64748B] font-semibold">Total Sync Events</div>
-                  <div className="text-[20px] font-bold text-[#111827] tabular-nums">
+              <div className="grid grid-cols-2 divide-x divide-[#DCE5E9] border border-[#DCE5E9] rounded-[10px] bg-[#F7F9FA]">
+                <div className="px-4 py-3">
+                  <div className="text-[11px] uppercase tracking-wider text-[#657780] font-medium">Total Sync Events</div>
+                  <div className="text-[20px] font-semibold text-[#20313B] tabular-nums mt-0.5">
                     {overview.ats_summary?.total_events ?? 0}
                   </div>
                 </div>
-                <div className="p-3 rounded-[8px] bg-[#F8FAFC] border border-[#E2E8F0]">
-                  <div className="text-[10px] uppercase text-[#64748B] font-semibold">Success Rate</div>
-                  <div className="text-[20px] font-bold text-[#059669] tabular-nums">
+                <div className="px-4 py-3">
+                  <div className="text-[11px] uppercase tracking-wider text-[#657780] font-medium">Success Rate</div>
+                  <div className="text-[20px] font-semibold text-[#25836D] tabular-nums mt-0.5">
                     {overview.ats_summary?.success_rate_pct ?? 100}%
                   </div>
                 </div>
               </div>
-              <div className="text-[#475569] space-y-1">
-                <p>Outbound: <strong>{overview.ats_summary?.outbound_events ?? 0}</strong> • Inbound: <strong>{overview.ats_summary?.inbound_events ?? 0}</strong></p>
-                <p>Last 24h events: <strong>{overview.ats_summary?.recent_24h_events ?? 0}</strong></p>
+              <div className="text-[#657780] space-y-1">
+                <p>Outbound: <strong className="text-[#20313B]">{overview.ats_summary?.outbound_events ?? 0}</strong> · Inbound: <strong className="text-[#20313B]">{overview.ats_summary?.inbound_events ?? 0}</strong></p>
+                <p>Last 24h events: <strong className="text-[#20313B]">{overview.ats_summary?.recent_24h_events ?? 0}</strong></p>
               </div>
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {(overview.ats_summary?.active_providers || []).map((p) => (
-                  <span key={p} className="px-2 py-0.5 rounded bg-emerald-50 text-[#059669] border border-emerald-200 text-[11px] font-medium capitalize">
+                  <span key={p} className="px-2 py-0.5 rounded-[6px] bg-[#E8F4F0] text-[#25836D] border border-[#CBE4DC] text-[11px] font-medium capitalize">
                     {p.replace('_', ' ')}
                   </span>
                 ))}
               </div>
               {fbSummary?.recent_comments?.length > 0 && (
-                <div className="pt-3 border-t border-[#E2E8F0] space-y-1.5">
-                  <div className="font-semibold text-[#111827] text-[12px]">Recent User Feedback</div>
-                  {fbSummary.recent_comments.slice(0, 3).map((fc, i) => (
-                    <div key={i} className="p-2 rounded bg-[#F8FAFC] border border-[#E2E8F0] text-[11px]">
-                      <span className="font-semibold text-amber-600">{fc.rating}/5</span> • <span className="capitalize">{fc.role}</span>
-                      {fc.comment ? ` — ${fc.comment}` : ''}
-                    </div>
-                  ))}
+                <div className="pt-3 border-t border-[#DCE5E9] space-y-2">
+                  <div className="font-semibold text-[#20313B] text-[12px]">Recent User Feedback</div>
+                  <div className="divide-y divide-[#DCE5E9]">
+                    {fbSummary.recent_comments.slice(0, 3).map((fc, i) => (
+                      <div key={i} className="py-2 text-[12px] text-[#657780]">
+                        <span className="font-semibold text-[#8C4422]">{fc.rating}/5</span> · <span className="capitalize text-[#20313B]">{fc.role}</span>
+                        {fc.comment ? ` — ${fc.comment}` : ''}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -349,45 +353,47 @@ export default function RecruitmentAnalyticsDashboard({ refreshTrigger = 0 }) {
         <div className="space-y-6">
           <InterviewAnalyticsPanel refreshTrigger={refreshTrigger} />
 
-          <div className="rc-panel p-5 space-y-3">
-            <h3 className="text-[14px] font-semibold text-[#111827] pb-2 border-b border-[#E2E8F0] flex items-center gap-2">
-              <Mic className="w-4 h-4 text-[#7C3AED]" />
-              <span>Voice Screening Reports Ledger ({voiceSessions.length})</span>
-            </h3>
+          <div className="rc-panel overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#DCE5E9] flex items-center gap-2">
+              <Mic className="w-4 h-4 text-[#176B87]" />
+              <h3 className="text-[14px] font-semibold text-[#20313B]">
+                Voice Screening Reports Ledger ({voiceSessions.length})
+              </h3>
+            </div>
             {voiceSessions.length === 0 ? (
-              <p className="text-[12px] text-[#64748B]">
+              <p className="p-5 text-[12px] text-[#657780]">
                 No voice screening sessions yet. Candidates can launch Voice Screening from their portal.
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-[12px]">
-                  <thead className="text-[#64748B] uppercase text-[10px] border-b border-[#E2E8F0]">
+              <div className="overflow-x-auto rc-scroll">
+                <table className="rc-table text-[12px]">
+                  <thead>
                     <tr>
-                      <th className="py-2 pr-3">Candidate</th>
-                      <th className="py-2 pr-3">Role</th>
-                      <th className="py-2 pr-3">Technical</th>
-                      <th className="py-2 pr-3">Communication</th>
-                      <th className="py-2 pr-3">Confidence</th>
-                      <th className="py-2 pr-3">Overall</th>
-                      <th className="py-2 text-right">Inspect</th>
+                      <th>Candidate</th>
+                      <th>Role</th>
+                      <th>Technical</th>
+                      <th>Communication</th>
+                      <th>Confidence</th>
+                      <th>Overall</th>
+                      <th className="text-right">Inspect</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E2E8F0]">
+                  <tbody>
                     {voiceSessions.map((vs) => (
-                      <tr key={vs.screening_id} className="hover:bg-[#F8FAFC]">
-                        <td className="py-2 pr-3 font-medium text-[#111827]">{vs.candidate_name}</td>
-                        <td className="py-2 pr-3 text-[#475569]">{vs.job_title}</td>
-                        <td className="py-2 pr-3 tabular-nums">{vs.technical_knowledge_score ?? '—'}</td>
-                        <td className="py-2 pr-3 tabular-nums">{vs.communication_skill_score ?? '—'}</td>
-                        <td className="py-2 pr-3 tabular-nums">{vs.confidence_score ?? '—'}</td>
-                        <td className="py-2 pr-3 font-semibold text-[#7C3AED] tabular-nums">
+                      <tr key={vs.screening_id}>
+                        <td className="font-medium text-[#20313B]">{vs.candidate_name}</td>
+                        <td className="text-[#657780]">{vs.job_title}</td>
+                        <td className="tabular-nums">{vs.technical_knowledge_score ?? '—'}</td>
+                        <td className="tabular-nums">{vs.communication_skill_score ?? '—'}</td>
+                        <td className="tabular-nums">{vs.confidence_score ?? '—'}</td>
+                        <td className="font-semibold text-[#176B87] tabular-nums">
                           {vs.overall_score != null ? `${vs.overall_score}/100` : '—'}
                         </td>
-                        <td className="py-2 text-right">
+                        <td className="text-right">
                           <button
                             type="button"
                             onClick={() => handleInspectVoice(vs.screening_id)}
-                            className="inline-flex items-center gap-1 text-[#2563EB] font-medium hover:underline"
+                            className="inline-flex items-center gap-1 text-[#176B87] font-medium hover:text-[#10566F] hover:underline"
                           >
                             <Eye className="w-3.5 h-3.5" />
                             <span>View</span>
@@ -407,7 +413,7 @@ export default function RecruitmentAnalyticsDashboard({ refreshTrigger = 0 }) {
                 <button
                   type="button"
                   onClick={() => setSelectedVoiceDetail(null)}
-                  className="rc-btn-secondary h-7 px-2.5 text-[11px]"
+                  className="rc-btn-secondary h-8 px-2.5 text-[12px]"
                 >
                   <X className="w-3.5 h-3.5" />
                   <span>Close Report</span>

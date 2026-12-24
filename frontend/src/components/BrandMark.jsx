@@ -4,10 +4,10 @@ export default function BrandMark({ dark = false, compact = false }) {
   return (
     <div className="flex items-center gap-2.5 select-none">
       <div
-        className={`w-8 h-8 rounded-[8px] flex items-center justify-center flex-shrink-0 border ${
+        className={`w-8 h-8 rounded-[8px] flex items-center justify-center flex-shrink-0 ${
           dark
-            ? 'bg-[#2563EB] border-blue-500/40 text-white'
-            : 'bg-[#111827] border-[#111827] text-white'
+            ? 'bg-[#176B87] text-white'
+            : 'bg-[#176B87] text-white'
         }`}
       >
         <svg
@@ -24,26 +24,21 @@ export default function BrandMark({ dark = false, compact = false }) {
             strokeWidth="1.8"
             strokeLinejoin="round"
           />
-          <path
-            d="M11.5 13L15.5 16"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-          />
+          <circle cx="15.2" cy="15.2" r="1.8" fill="#FFAB80" />
         </svg>
       </div>
       {!compact && (
         <div className="flex flex-col min-w-0">
           <span
             className={`text-[14px] font-semibold tracking-tight leading-tight truncate ${
-              dark ? 'text-white' : 'text-[#111827]'
+              dark ? 'text-white' : 'text-[#20313B]'
             }`}
           >
             Recruitment Copilot
           </span>
           <span
             className={`text-[11px] leading-tight truncate ${
-              dark ? 'text-slate-400' : 'text-[#64748B]'
+              dark ? 'text-[#91A0A8]' : 'text-[#657780]'
             }`}
           >
             Talent Intelligence
