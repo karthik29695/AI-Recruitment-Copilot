@@ -1,4 +1,20 @@
-const API_BASE_URL = 'http://127.0.0.1:8000/api/v1';
+export const API_BASE_URL = 'http://127.0.0.1:8000/api/v1';
+
+export async function fetchAuthenticatedBlob(urlOrEndpoint) {
+  const token = localStorage.getItem('rc_token');
+  const fullUrl = urlOrEndpoint.startsWith('http')
+    ? urlOrEndpoint
+    : urlOrEndpoint.startsWith('/api/v1')
+    ? `${API_BASE_URL.replace(/\/api\/v1$/, '')}${urlOrEndpoint}`
+    : `${API_BASE_URL}${urlOrEndpoint}`;
+  const response = await fetch(fullUrl, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) {
+    throw new Error('Failed to load protected resource');
+  }
+  return response.blob();
+}
 
 export async function apiRequest(endpoint, options = {}) {
   const token = localStorage.getItem('rc_token');

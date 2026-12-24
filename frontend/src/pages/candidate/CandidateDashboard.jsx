@@ -5,6 +5,8 @@ import ExpandableJobDetails from '../../components/ExpandableJobDetails';
 import StatusBadge from '../../components/StatusBadge';
 import ScoreBar from '../../components/ScoreBar';
 import InterviewSimulatorPanel from '../../components/InterviewSimulatorPanel';
+import VoiceScreeningPanel from '../../components/VoiceScreeningPanel';
+import { FeedbackWidget } from '../../components/AnalyticsCharts';
 import {
   getCandidateProfileApi,
   uploadCandidateResumeApi,
@@ -33,6 +35,7 @@ import {
   Clock,
   Mic,
   Play,
+  Volume2,
 } from 'lucide-react';
 
 export default function CandidateDashboard() {
@@ -208,6 +211,7 @@ export default function CandidateDashboard() {
     { id: 'browse_jobs', label: 'Browse Jobs', icon: Briefcase, count: jobs.length },
     { id: 'applied_jobs', label: 'Jobs Applied', icon: Send, count: applications.length },
     { id: 'interview_simulator', label: 'AI Interview Simulator', icon: Mic },
+    { id: 'voice_screening', label: 'Voice Screening', icon: Volume2 },
   ];
 
   const candidateDisplayName = profile?.name || user?.full_name || 'Candidate';
@@ -944,17 +948,30 @@ export default function CandidateDashboard() {
                               AI Mock Interview Preparation ({app.questions.length})
                             </span>
                           </h4>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSimulatorJobId(app.job_id);
-                              setActiveTab('interview_simulator');
-                            }}
-                            className="rc-btn-primary h-7 px-3 text-[11px]"
-                          >
-                            <Play className="w-3 h-3" />
-                            <span>Start AI Interview Simulation</span>
-                          </button>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSimulatorJobId(app.job_id);
+                                setActiveTab('voice_screening');
+                              }}
+                              className="rc-btn-secondary h-7 px-3 text-[11px]"
+                            >
+                              <Volume2 className="w-3 h-3 text-[#7C3AED]" />
+                              <span>Start Voice Screen</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSimulatorJobId(app.job_id);
+                                setActiveTab('interview_simulator');
+                              }}
+                              className="rc-btn-primary h-7 px-3 text-[11px]"
+                            >
+                              <Play className="w-3 h-3" />
+                              <span>Start AI Interview Simulation</span>
+                            </button>
+                          </div>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -992,12 +1009,30 @@ export default function CandidateDashboard() {
       {/* TAB 4: AI INTERVIEW SIMULATOR & EVALUATION REPORT                         */}
       {/* ========================================================================= */}
       {activeTab === 'interview_simulator' && (
-        <InterviewSimulatorPanel
-          jobs={jobs}
-          applications={applications}
-          preselectedJobId={simulatorJobId}
-          onInterviewCompleted={loadAllData}
-        />
+        <div className="space-y-6">
+          <InterviewSimulatorPanel
+            jobs={jobs}
+            applications={applications}
+            preselectedJobId={simulatorJobId}
+            onInterviewCompleted={loadAllData}
+          />
+          <FeedbackWidget category="interview" />
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB 5: AI VOICE SCREENING STUDIO                                          */}
+      {/* ========================================================================= */}
+      {activeTab === 'voice_screening' && (
+        <div className="space-y-6">
+          <VoiceScreeningPanel
+            jobs={jobs}
+            applications={applications}
+            preselectedJobId={simulatorJobId}
+            onScreeningCompleted={loadAllData}
+          />
+          <FeedbackWidget category="voice_screening" />
+        </div>
       )}
     </DashboardShell>
   );

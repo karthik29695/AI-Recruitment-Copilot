@@ -399,8 +399,15 @@ def delete_job_cascade(db: Session, job) -> None:
     from app.models.skill_gap import SkillGapReport
     from app.models.interview_question import InterviewQuestion
     from app.models.interview_session import InterviewSession, InterviewTurn, InterviewAnalyticsRecord
+    from app.models.voice_screening import VoiceScreeningSession, VoiceScreeningTurn
 
     job_id = job.job_id
+    vs_ids = [
+        vid for (vid,) in db.query(VoiceScreeningSession.screening_id).filter(VoiceScreeningSession.job_id == job_id).all()
+    ]
+    if vs_ids:
+        db.query(VoiceScreeningTurn).filter(VoiceScreeningTurn.screening_id.in_(vs_ids)).delete(synchronize_session=False)
+        db.query(VoiceScreeningSession).filter(VoiceScreeningSession.screening_id.in_(vs_ids)).delete(synchronize_session=False)
     session_ids = [
         sid for (sid,) in db.query(InterviewSession.session_id).filter(InterviewSession.job_id == job_id).all()
     ]
@@ -587,6 +594,7 @@ def build_candidate_dossier(db: Session, job, cand) -> Dict[str, Any]:
             for q in saved_questions
         ],
         "latest_interview_report": _get_latest_interview_report_dict(db, job.job_id, cand.candidate_id),
+        "latest_voice_screening": _get_latest_voice_screening_dict(db, job.job_id, cand.candidate_id),
     }
 
 
@@ -616,6 +624,7 @@ def _get_latest_interview_report_dict(db: Session, job_id: int, candidate_id: in
         "job_id": sess.job_id,
         "job_title": job.job_title if job else "Role",
         "difficulty": sess.difficulty or "Mixed",
+        "interview_mode": getattr(sess, "interview_mode", "conversational") or "conversational",
         "status": sess.status,
         "total_questions": sess.total_questions or 0,
         "answered_questions": sess.answered_questions or 0,
@@ -626,6 +635,55 @@ def _get_latest_interview_report_dict(db: Session, job_id: int, candidate_id: in
         "readiness_level": sess.readiness_level,
         "hiring_recommendation": sess.hiring_recommendation,
         "report_summary": sess.report_summary,
+        "strengths": _safe_json_loads(sess.strengths, []),
+        "improvement_areas": _safe_json_loads(sess.improvement_areas, []),
+        "scoring_engine": sess.scoring_engine,
+        "ats_synced": bool(sess.ats_synced),
+        "ats_status_after": sess.ats_status_after,
+        "started_at": sess.started_at,
+        "completed_at": sess.completed_at,
+    }
+
+
+def _get_latest_voice_screening_dict(db: Session, job_id: int, candidate_id: int) -> Optional[Dict[str, Any]]:
+    from app.models.voice_screening import VoiceScreeningSession
+    from app.models.candidate import Candidate
+    from app.models.job import Job
+
+    sess = (
+        db.query(VoiceScreeningSession)
+        .filter(
+            VoiceScreeningSession.job_id == job_id,
+            VoiceScreeningSession.candidate_id == candidate_id,
+            VoiceScreeningSession.status == "completed",
+        )
+        .order_by(VoiceScreeningSession.completed_at.desc())
+        .first()
+    )
+    if not sess:
+        return None
+    cand = db.query(Candidate).filter(Candidate.candidate_id == candidate_id).first()
+    job = db.query(Job).filter(Job.job_id == job_id).first()
+    return {
+        "screening_id": sess.screening_id,
+        "candidate_id": sess.candidate_id,
+        "candidate_name": cand.name if cand else "Candidate",
+        "job_id": sess.job_id,
+        "job_title": job.job_title if job else "Role",
+        "difficulty": sess.difficulty or "Mixed",
+        "status": sess.status,
+        "total_questions": sess.total_questions or 0,
+        "answered_questions": sess.answered_questions or 0,
+        "overall_score": sess.overall_score,
+        "technical_knowledge_score": sess.technical_knowledge_score,
+        "communication_skill_score": sess.communication_skill_score,
+        "confidence_score": sess.confidence_score,
+        "avg_wpm": sess.avg_wpm,
+        "total_filler_words": sess.total_filler_words or 0,
+        "total_duration_seconds": sess.total_duration_seconds or 0.0,
+        "readiness_level": sess.readiness_level,
+        "hiring_recommendation": sess.hiring_recommendation,
+        "summary": sess.summary,
         "strengths": _safe_json_loads(sess.strengths, []),
         "improvement_areas": _safe_json_loads(sess.improvement_areas, []),
         "scoring_engine": sess.scoring_engine,

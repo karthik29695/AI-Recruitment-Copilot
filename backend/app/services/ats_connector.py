@@ -95,15 +95,32 @@ def _build_provider_payload(
     interview_block = None
     if interview_session is not None:
         interview_block = {
-            "session_id": interview_session.session_id,
-            "difficulty": interview_session.difficulty,
-            "overall_score": interview_session.overall_score,
-            "technical_score": interview_session.technical_score,
-            "communication_score": interview_session.communication_score,
-            "problem_solving_score": interview_session.problem_solving_score,
-            "readiness_level": interview_session.readiness_level,
-            "hiring_recommendation": interview_session.hiring_recommendation,
-            "summary": interview_session.report_summary,
+            "session_id": getattr(interview_session, "session_id", getattr(interview_session, "screening_id", None)),
+            "session_type": "voice_screening" if hasattr(interview_session, "screening_id") else "interview",
+            "difficulty": getattr(interview_session, "difficulty", "Mixed"),
+            "overall_score": getattr(interview_session, "overall_score", None),
+            "technical_score": getattr(
+                interview_session,
+                "technical_score",
+                getattr(interview_session, "technical_knowledge_score", None),
+            ),
+            "communication_score": getattr(
+                interview_session,
+                "communication_score",
+                getattr(interview_session, "communication_skill_score", None),
+            ),
+            "problem_solving_score": getattr(
+                interview_session,
+                "problem_solving_score",
+                getattr(interview_session, "confidence_score", None),
+            ),
+            "readiness_level": getattr(interview_session, "readiness_level", None),
+            "hiring_recommendation": getattr(interview_session, "hiring_recommendation", None),
+            "summary": getattr(
+                interview_session,
+                "report_summary",
+                getattr(interview_session, "summary", None),
+            ),
         }
 
     if provider == "greenhouse":

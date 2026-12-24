@@ -5,8 +5,15 @@ import ExpandableJobDetails from '../../components/ExpandableJobDetails';
 import StatusBadge from '../../components/StatusBadge';
 import ScoreBar from '../../components/ScoreBar';
 import InterviewReportCard from '../../components/InterviewReportCard';
-import InterviewAnalyticsPanel from '../../components/InterviewAnalyticsPanel';
+import VoiceScreeningReportCard from '../../components/VoiceScreeningReportCard';
+import RecruitmentAnalyticsDashboard from '../../components/RecruitmentAnalyticsDashboard';
+import { PipelineJourneyStepper, SystemStatusBar } from '../../components/AnalyticsCharts';
 import ATSIntegrationPanel from '../../components/ATSIntegrationPanel';
+import {
+  getAnalyticsOverviewApi,
+  getCandidateConsolidatedReportApi,
+  getSystemStatusApi,
+} from '../../api/analytics';
 import { syncMatchToATSApi } from '../../api/ats';
 import {
   getJobsApi,
@@ -48,6 +55,8 @@ import {
   Trash2,
   BarChart3,
   Link2,
+  Download,
+  Printer,
 } from 'lucide-react';
 
 export default function RecruiterDashboard() {
@@ -103,10 +112,45 @@ export default function RecruiterDashboard() {
   const [selectedJdFile, setSelectedJdFile] = useState(null);
   const [submittingJob, setSubmittingJob] = useState(false);
   const [postError, setPostError] = useState(null);
+  const [copilotOverview, setCopilotOverview] = useState(null);
+  const [systemStatus, setSystemStatus] = useState(null);
+  const [downloadingReport, setDownloadingReport] = useState(false);
 
   useEffect(() => {
     loadJobs();
+    loadCopilotTelemetry();
   }, []);
+
+  async function loadCopilotTelemetry() {
+    try {
+      const [ov, st] = await Promise.all([
+        getAnalyticsOverviewApi().catch(() => null),
+        getSystemStatusApi().catch(() => null),
+      ]);
+      if (ov) setCopilotOverview(ov);
+      if (st) setSystemStatus(st);
+    } catch {}
+  }
+
+  async function handleExportCandidateReport(jobId, candidateId, candName) {
+    setDownloadingReport(true);
+    try {
+      const report = await getCandidateConsolidatedReportApi(jobId, candidateId);
+      const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(candName || 'candidate').toLowerCase().replace(/\s+/g, '_')}_evaluation_report.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.warn('Report export failed:', err);
+    } finally {
+      setDownloadingReport(false);
+    }
+  }
 
   useEffect(() => {
     activeJobIdRef.current = selectedJobId;
@@ -430,7 +474,7 @@ export default function RecruiterDashboard() {
       icon: Users,
       count: candidates.length,
     },
-    { id: 'interview_analytics', label: 'Interview Analytics', icon: BarChart3 },
+    { id: 'interview_analytics', label: 'Analytics & Reports', icon: BarChart3 },
     { id: 'ats_integrations', label: 'ATS Integrations', icon: Link2 },
   ];
 
@@ -605,6 +649,13 @@ export default function RecruiterDashboard() {
               <p className="text-[12px] text-[#64748B] mt-0.5">Semantic Ontology Normalizer</p>
             </div>
           </div>
+
+          {/* Live System Health & 11-Step End-to-End Pipeline Stepper */}
+          <SystemStatusBar status={systemStatus} />
+          <PipelineJourneyStepper
+            workflowCounts={copilotOverview?.workflow_counts || {}}
+            onNavigate={handleTabChange}
+          />
 
           {/* Operational Grid: Document Ingestion & Requisitions Table */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -1203,6 +1254,30 @@ export default function RecruiterDashboard() {
                               </button>
                             ) : null;
                           })()}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleExportCandidateReport(
+                                candidateAnalysis.job_id,
+                                candidateAnalysis.candidate.candidate_id,
+                                candidateAnalysis.candidate.name
+                              )
+                            }
+                            disabled={downloadingReport}
+                            className="rc-btn-secondary h-8 px-2.5 text-[11px]"
+                            title="Download consolidated Candidate Evaluation Report (JSON)"
+                          >
+                            <Download className="w-3.5 h-3.5 text-[#059669]" />
+                            <span>{downloadingReport ? '...' : 'Report'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => window.print()}
+                            className="rc-btn-secondary h-8 px-2.5 text-[11px]"
+                            title="Print / Save dossier as PDF"
+                          >
+                            <Printer className="w-3.5 h-3.5 text-[#64748B]" />
+                          </button>
                           <div className="inline-flex items-center gap-2 bg-[#F8FAFC] px-3 py-1.5 rounded-[8px] border border-[#E2E8F0]">
                             <FileText className="w-4 h-4 text-[#2563EB]" strokeWidth={1.75} />
                             <span className="text-[12px] font-medium text-[#111827] truncate max-w-[180px]">
@@ -1525,9 +1600,12 @@ export default function RecruiterDashboard() {
                       </div>
                     </section>
 
-                    {/* 3. Persisted AI Interview Simulation Report (if completed) */}
+                    {/* 3. Persisted AI Interview & Voice Screening Reports (if completed) */}
                     {candidateAnalysis.latest_interview_report && (
                       <InterviewReportCard report={candidateAnalysis.latest_interview_report} />
+                    )}
+                    {candidateAnalysis.latest_voice_screening && (
+                      <VoiceScreeningReportCard report={candidateAnalysis.latest_voice_screening} />
                     )}
 
                     {/* 4. Role-Specific & Difficulty-Calibrated Interview Questions */}
@@ -1624,7 +1702,7 @@ export default function RecruiterDashboard() {
       {/* ========================================================================= */}
       {/* TAB 4: INTERVIEW ANALYTICS DATA STORAGE                                   */}
       {/* ========================================================================= */}
-      {activeTab === 'interview_analytics' && <InterviewAnalyticsPanel />}
+      {activeTab === 'interview_analytics' && <RecruitmentAnalyticsDashboard />}
 
       {/* ========================================================================= */}
       {/* TAB 5: ATS INTEGRATIONS (GREENHOUSE, LEVER, WORKDAY, ZOHO RECRUIT)        */}

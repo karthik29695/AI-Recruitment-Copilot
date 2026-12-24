@@ -5,8 +5,15 @@ import ExpandableJobDetails from '../../components/ExpandableJobDetails';
 import StatusBadge from '../../components/StatusBadge';
 import ScoreBar from '../../components/ScoreBar';
 import InterviewReportCard from '../../components/InterviewReportCard';
-import InterviewAnalyticsPanel from '../../components/InterviewAnalyticsPanel';
+import VoiceScreeningReportCard from '../../components/VoiceScreeningReportCard';
+import RecruitmentAnalyticsDashboard from '../../components/RecruitmentAnalyticsDashboard';
+import { PipelineJourneyStepper, SystemStatusBar } from '../../components/AnalyticsCharts';
 import ATSIntegrationPanel from '../../components/ATSIntegrationPanel';
+import {
+  getAnalyticsOverviewApi,
+  getCandidateConsolidatedReportApi,
+  getSystemStatusApi,
+} from '../../api/analytics';
 import { syncMatchToATSApi } from '../../api/ats';
 import {
   getHRAnalyticsApi,
@@ -44,6 +51,8 @@ import {
   Activity,
   BarChart3,
   Link2,
+  Download,
+  Printer,
 } from 'lucide-react';
 
 export default function HRDashboard() {
@@ -55,6 +64,8 @@ export default function HRDashboard() {
   // Analytics State
   const [analytics, setAnalytics] = useState(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(true);
+  const [copilotOverview, setCopilotOverview] = useState(null);
+  const [systemStatus, setSystemStatus] = useState(null);
 
   // Requisitions State
   const [requisitions, setRequisitions] = useState([]);
@@ -98,8 +109,42 @@ export default function HRDashboard() {
   }, []);
 
   async function loadAllData() {
-    await Promise.all([loadAnalytics(), loadRequisitions(), loadCandidates()]);
+    await Promise.all([loadAnalytics(), loadRequisitions(), loadCandidates(), loadCopilotTelemetry()]);
   }
+
+  async function loadCopilotTelemetry() {
+    try {
+      const [ov, st] = await Promise.all([
+        getAnalyticsOverviewApi().catch(() => null),
+        getSystemStatusApi().catch(() => null),
+      ]);
+      if (ov) setCopilotOverview(ov);
+      if (st) setSystemStatus(st);
+    } catch {}
+  }
+
+  async function handleExportCandidateReport(jobId, candidateId, candName) {
+    try {
+      const report = await getCandidateConsolidatedReportApi(jobId, candidateId);
+      const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(candName || 'candidate').toLowerCase().replace(/\s+/g, '_')}_evaluation_report.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.warn('Report export failed:', err);
+    }
+  }
+
+  const handlePipelineNav = (tabKey) => {
+    if (tabKey === 'jobs_posted') setActiveTab('requisitions');
+    else if (tabKey === 'applicants_matching') setActiveTab('approvals');
+    else setActiveTab(tabKey);
+  };
 
   async function loadAnalytics() {
     setLoadingAnalytics(true);
@@ -333,7 +378,7 @@ export default function HRDashboard() {
     analytics?.organization || user?.company_or_institution || 'Corporate Admin';
 
   // Real data summaries for Organization Overview
-  const stageOrder = ['Applied', 'Screened', 'Shortlisted', 'Offer Extended', 'Rejected'];
+  const stageOrder = ['Applied', 'Screened', 'In Review', 'Interview Scheduled', 'Shortlisted', 'Offer Extended', 'Hired', 'Rejected'];
   const stageCounts = stageOrder.map((stage) => ({
     stage,
     count: candidates.filter((c) => c.status === stage).length,
@@ -365,7 +410,7 @@ export default function HRDashboard() {
       icon: Users,
       count: candidates.length,
     },
-    { id: 'interview_analytics', label: 'Interview Analytics', icon: BarChart3 },
+    { id: 'interview_analytics', label: 'Analytics & Reports', icon: BarChart3 },
     { id: 'ats_integrations', label: 'ATS Integrations', icon: Link2 },
   ];
 
@@ -496,6 +541,13 @@ export default function HRDashboard() {
               </span>
             </div>
           </div>
+
+          {/* Live System Health & 11-Step End-to-End Pipeline Stepper */}
+          <SystemStatusBar status={systemStatus} />
+          <PipelineJourneyStepper
+            workflowCounts={copilotOverview?.workflow_counts || {}}
+            onNavigate={handlePipelineNav}
+          />
 
           {/* Organization Overview Grid (Real Data Only) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -926,6 +978,7 @@ export default function HRDashboard() {
                   'Screened',
                   'Shortlisted',
                   'Offer Extended',
+                  'Hired',
                   'Rejected',
                 ].map((st) => (
                   <button
@@ -1112,7 +1165,7 @@ export default function HRDashboard() {
       {/* ========================================================================= */}
       {/* TAB 4: INTERVIEW ANALYTICS DATA STORAGE                                   */}
       {/* ========================================================================= */}
-      {activeTab === 'interview_analytics' && <InterviewAnalyticsPanel />}
+      {activeTab === 'interview_analytics' && <RecruitmentAnalyticsDashboard />}
 
       {/* ========================================================================= */}
       {/* TAB 5: ATS INTEGRATIONS                                                   */}
@@ -1374,11 +1427,36 @@ export default function HRDashboard() {
                         </p>
                       </div>
 
-                      <div className="inline-flex items-center gap-2 bg-[#F8FAFC] px-3 py-1.5 rounded-[8px] border border-[#E2E8F0] self-start">
-                        <FileText className="w-4 h-4 text-[#2563EB]" strokeWidth={1.75} />
-                        <span className="text-[12px] font-medium text-[#111827]">
-                          {dossierData.candidate.resume_path || 'Resume.pdf'}
-                        </span>
+                      <div className="flex flex-wrap items-center gap-2 self-start">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleExportCandidateReport(
+                              dossierData.job_id,
+                              dossierData.candidate.candidate_id,
+                              dossierData.candidate.name
+                            )
+                          }
+                          className="rc-btn-secondary h-8 px-2.5 text-[11px]"
+                          title="Download consolidated Candidate Evaluation Report (JSON)"
+                        >
+                          <Download className="w-3.5 h-3.5 text-[#059669]" />
+                          <span>Report</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => window.print()}
+                          className="rc-btn-secondary h-8 px-2.5 text-[11px]"
+                          title="Print / Save dossier as PDF"
+                        >
+                          <Printer className="w-3.5 h-3.5 text-[#64748B]" />
+                        </button>
+                        <div className="inline-flex items-center gap-2 bg-[#F8FAFC] px-3 py-1.5 rounded-[8px] border border-[#E2E8F0]">
+                          <FileText className="w-4 h-4 text-[#2563EB]" strokeWidth={1.75} />
+                          <span className="text-[12px] font-medium text-[#111827]">
+                            {dossierData.candidate.resume_path || 'Resume.pdf'}
+                          </span>
+                        </div>
                       </div>
                     </div>
 
@@ -1647,9 +1725,12 @@ export default function HRDashboard() {
                       </div>
                     )}
 
-                    {/* Persisted AI Interview Simulation Report */}
+                    {/* Persisted AI Interview & Voice Screening Reports */}
                     {dossierData.latest_interview_report && (
                       <InterviewReportCard report={dossierData.latest_interview_report} compact={false} />
+                    )}
+                    {dossierData.latest_voice_screening && (
+                      <VoiceScreeningReportCard report={dossierData.latest_voice_screening} />
                     )}
 
                     {/* Stored Interview Prep Questions */}
@@ -1722,6 +1803,19 @@ export default function HRDashboard() {
                   className="rc-btn-primary h-8 px-3 text-[12px]"
                 >
                   Extend Offer
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleStatusUpdate(dossierRow.match_id, 'Hired', dossierRow.name)
+                  }
+                  disabled={
+                    updatingMatchId === dossierRow.match_id ||
+                    (dossierData?.status || dossierRow.status) === 'Hired'
+                  }
+                  className="h-8 px-3 rounded-[8px] bg-[#111827] hover:bg-slate-800 text-white font-medium text-[12px] disabled:opacity-40 transition-colors"
+                >
+                  Final Select (Hire)
                 </button>
                 <button
                   type="button"

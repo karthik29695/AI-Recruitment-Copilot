@@ -108,6 +108,35 @@ class InterviewReportOut(BaseModel):
     completed_at: Optional[datetime] = None
 
 
+class VoiceScreeningReportOut(BaseModel):
+    screening_id: int
+    candidate_id: int
+    candidate_name: str
+    job_id: int
+    job_title: str
+    difficulty: str = "Mixed"
+    status: str
+    total_questions: int = 0
+    answered_questions: int = 0
+    overall_score: Optional[float] = None
+    technical_knowledge_score: Optional[float] = None
+    communication_skill_score: Optional[float] = None
+    confidence_score: Optional[float] = None
+    avg_wpm: Optional[float] = None
+    total_filler_words: int = 0
+    total_duration_seconds: float = 0.0
+    readiness_level: Optional[str] = None
+    hiring_recommendation: Optional[str] = None
+    summary: Optional[str] = None
+    strengths: List[str] = []
+    improvement_areas: List[str] = []
+    scoring_engine: Optional[str] = None
+    ats_synced: bool = False
+    ats_status_after: Optional[str] = None
+    started_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+
+
 class CandidateDetailedEvaluation(BaseModel):
     candidate: CandidateSimpleOut
     job_id: int
@@ -129,6 +158,7 @@ class CandidateDetailedEvaluation(BaseModel):
     learning_recommendations: List[LearningRecommendationItem] = []
     questions: List[QuestionItem]
     latest_interview_report: Optional[InterviewReportOut] = None
+    latest_voice_screening: Optional[VoiceScreeningReportOut] = None
 
 class SkillGapReportOut(BaseModel):
     candidate_id: int
@@ -425,3 +455,55 @@ class ATSSyncLogOut(BaseModel):
     payload_summary: Optional[str] = None
     response_message: Optional[str] = None
     created_at: Optional[datetime] = None
+
+
+# =========================================================================
+# Milestone 4: Voice-Based Screening Schemas
+# =========================================================================
+
+class VoiceScreeningCreate(BaseModel):
+    job_id: int
+    difficulty: str = "Mixed"
+    num_questions: int = 3
+
+
+class VoiceAnswerIn(BaseModel):
+    transcript_text: str
+    duration_seconds: float = 0.0
+    use_llm: bool = True
+
+
+class VoiceTurnOut(BaseModel):
+    turn_id: int
+    question_index: int
+    category: str
+    difficulty_level: str
+    question_text: str
+    expected_topics: List[str] = []
+    transcript_text: Optional[str] = None
+    has_audio: bool = False
+    audio_url: Optional[str] = None
+    duration_seconds: float = 0.0
+    word_count: int = 0
+    wpm: Optional[float] = None
+    filler_word_count: int = 0
+    filler_words: dict = {}
+    technical_knowledge_score: Optional[float] = None
+    communication_skill_score: Optional[float] = None
+    confidence_score: Optional[float] = None
+    turn_score: Optional[float] = None
+    feedback: Optional[str] = None
+    follow_up_question: Optional[str] = None
+    scoring_engine: Optional[str] = None
+    answered_at: Optional[datetime] = None
+
+
+class VoiceAnswerOut(BaseModel):
+    turn: VoiceTurnOut
+    session_completed: bool = False
+    report: Optional[VoiceScreeningReportOut] = None
+
+
+class VoiceScreeningDetailOut(BaseModel):
+    report: VoiceScreeningReportOut
+    turns: List[VoiceTurnOut]

@@ -24,6 +24,7 @@ import {
   runInterviewCodeApi,
   completeInterviewSessionApi,
 } from '../api/interview';
+import useSpeechToText, { detectDefaultSpeechLang } from '../hooks/useSpeechToText';
 import InterviewReportCard from './InterviewReportCard';
 
 const INTERVIEW_MODES = [
@@ -80,19 +81,21 @@ export default function InterviewSimulatorPanel({
   const [completing, setCompleting] = useState(false);
   const [error, setError] = useState(null);
 
-  // Optional Web Speech API microphone dictation
-  const [isListening, setIsListening] = useState(false);
-  const recognitionRef = useRef(null);
-  const speechSupported =
-    typeof window !== 'undefined' &&
-    Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+  // Reliable browser Speech-to-Text hook (auto-restart, interim commit, clean reset)
+  const [speechLang, setSpeechLang] = useState(() => detectDefaultSpeechLang());
+  const stt = useSpeechToText({
+    lang: speechLang,
+    onTranscriptChange: (mergedFinal) => {
+      setAnswerText(mergedFinal);
+    },
+  });
+  const isListening = stt.isListening;
+  const speechSupported = stt.supported;
 
   useEffect(() => {
     loadSessions();
     return () => {
-      try {
-        recognitionRef.current?.stop();
-      } catch {}
+      stt.reset();
     };
   }, []);
 
@@ -119,6 +122,7 @@ export default function InterviewSimulatorPanel({
 
   // Sync starter code / draft when switching active turn
   useEffect(() => {
+    stt.reset();
     const turn = activeSession?.turns?.[currentTurnIdx];
     if (!turn) return;
     setCodeTestResult(turn.execution_result || null);
@@ -195,35 +199,12 @@ export default function InterviewSimulatorPanel({
 
   function toggleVoiceDictation() {
     if (!speechSupported) return;
-    if (isListening) {
-      try {
-        recognitionRef.current?.stop();
-      } catch {}
-      setIsListening(false);
-      return;
+    if (stt.isListening) {
+      const finalText = stt.stop();
+      setAnswerText(finalText);
+    } else {
+      stt.start(answerText);
     }
-
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const recognition = new SpeechRec();
-    recognition.lang = 'en-US';
-    recognition.continuous = true;
-    recognition.interimResults = false;
-    recognition.onresult = (event) => {
-      const transcript = Array.from(event.results)
-        .slice(event.resultIndex)
-        .map((r) => r[0].transcript)
-        .join(' ')
-        .trim();
-      if (transcript) {
-        setAnswerText((prev) => (prev ? `${prev} ${transcript}` : transcript));
-      }
-    };
-    recognition.onerror = () => setIsListening(false);
-    recognition.onend = () => setIsListening(false);
-
-    recognitionRef.current = recognition;
-    recognition.start();
-    setIsListening(true);
   }
 
   async function handleRunSampleTests() {
@@ -724,25 +705,51 @@ export default function InterviewSimulatorPanel({
                     {/* MODE A: CONVERSATIONAL TEXT / MIC RESPONSE */}
                     {activeTurnType === 'conversational' && (
                       <div className="space-y-2.5">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <label className="text-[12px] font-semibold text-[#111827]">
                             Your Structured Response
                           </label>
                           {speechSupported && (
-                            <button
-                              type="button"
-                              onClick={toggleVoiceDictation}
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] text-[11px] font-medium border transition-colors ${
-                                isListening
-                                  ? 'bg-rose-50 text-[#DC2626] border-rose-200'
-                                  : 'bg-white text-[#475569] border-[#E2E8F0] hover:bg-[#F8FAFC]'
-                              }`}
-                            >
-                              {isListening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5 text-[#2563EB]" />}
-                              <span>{isListening ? 'Stop Dictation' : 'Voice Dictate'}</span>
-                            </button>
+                            <div className="flex items-center gap-2">
+                              <select
+                                value={speechLang}
+                                onChange={(e) => setSpeechLang(e.target.value)}
+                                disabled={isListening}
+                                className="h-7 px-2 rounded-[6px] border border-[#E2E8F0] bg-white text-[11px] text-[#334155]"
+                                title="Dictation accent / locale"
+                              >
+                                <option value="en-IN">en-IN</option>
+                                <option value="en-US">en-US</option>
+                                <option value="en-GB">en-GB</option>
+                                <option value="en-AU">en-AU</option>
+                              </select>
+                              <button
+                                type="button"
+                                onClick={toggleVoiceDictation}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] text-[11px] font-medium border transition-colors ${
+                                  isListening
+                                    ? 'bg-rose-50 text-[#DC2626] border-rose-200'
+                                    : 'bg-white text-[#475569] border-[#E2E8F0] hover:bg-[#F8FAFC]'
+                                }`}
+                              >
+                                {isListening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5 text-[#2563EB]" />}
+                                <span>{isListening ? 'Stop Dictation' : 'Voice Dictate'}</span>
+                              </button>
+                            </div>
                           )}
                         </div>
+
+                        {stt.error && (
+                          <div className="p-2 rounded-[6px] bg-amber-50 border border-amber-200 text-[#D97706] text-[11px]">
+                            {stt.error}
+                          </div>
+                        )}
+
+                        {isListening && stt.interimText && (
+                          <div className="px-2.5 py-1.5 rounded-[6px] bg-blue-50/50 border border-dashed border-blue-300 text-[11px] text-[#1D4ED8] italic">
+                            Listening: {stt.interimText}
+                          </div>
+                        )}
 
                         <textarea
                           rows={5}

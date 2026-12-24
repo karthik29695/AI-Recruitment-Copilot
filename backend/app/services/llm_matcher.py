@@ -254,6 +254,90 @@ def invoke_gemini_json(system_prompt: str, user_prompt: str) -> Optional[Dict[st
         return None
 
 
+def transcribe_audio_bytes(
+    audio_bytes: bytes,
+    mime_type: str = "audio/webm",
+    context_hint: str = "",
+) -> Tuple[Optional[str], str]:
+    """
+    Transcribe spoken interview audio verbatim using Gemini multimodal audio input.
+    Preserves technical jargon and natural filler words ('um', 'uh', 'like', 'you know')
+    so downstream Voice Screening telemetry stays accurate.
+    Returns (transcript_text_or_None, engine_label).
+    """
+    if not audio_bytes:
+        return None, "empty_audio"
+    if not _is_configured(settings.GEMINI_API_KEY):
+        return None, "unavailable"
+
+    # Check sliding-window LLM quota so audio retries cannot burn quota
+    allowed_min, _, _ = _llm_quota_limiter.check("llm:global:min", settings.LLM_MAX_CALLS_PER_MIN, 60)
+    if not allowed_min:
+        return None, "rate_limited"
+    allowed_hr, _, _ = _llm_quota_limiter.check("llm:global:hour", settings.LLM_MAX_CALLS_PER_HOUR, 3600)
+    if not allowed_hr:
+        return None, "rate_limited"
+
+    clean_mime = (mime_type or "audio/webm").split(";")[0].strip().lower()
+    if clean_mime not in ("audio/webm", "audio/wav", "audio/x-wav", "audio/mp3", "audio/mpeg", "audio/ogg", "audio/mp4", "audio/m4a", "audio/x-m4a", "audio/flac"):
+        clean_mime = "audio/webm"
+    if clean_mime == "audio/x-wav":
+        clean_mime = "audio/wav"
+    if clean_mime in ("audio/mp3",):
+        clean_mime = "audio/mpeg"
+    if clean_mime in ("audio/m4a", "audio/x-m4a"):
+        clean_mime = "audio/mp4"
+
+    hint_line = (
+        f"Technical/domain vocabulary that may appear: {context_hint.strip()[:400]}.\n"
+        if (context_hint or "").strip()
+        else ""
+    )
+    prompt = (
+        "Transcribe the spoken audio into accurate plain English text.\n"
+        "Rules:\n"
+        "- Return ONLY the verbatim transcript text (no labels, quotes, timestamps, or markdown).\n"
+        "- Do NOT summarize, paraphrase, or remove filler words like 'um', 'uh', 'like', 'you know', 'basically'.\n"
+        "- Spell technical terms accurately when spoken (e.g., Python, PyTorch, FastAPI, FAISS, SQL, Kubernetes, API, CI/CD, Git, React, Docker, ML, AI).\n"
+        "- If there is no clear speech (only silence or noise), return an empty string.\n"
+        f"{hint_line}"
+    )
+
+    try:
+        from google import genai  # type: ignore
+        from google.genai import types  # type: ignore
+
+        client = genai.Client(
+            api_key=settings.GEMINI_API_KEY,
+            http_options=types.HttpOptions(timeout=30000),
+        )
+        base_models = []
+        for m in [settings.GEMINI_MODEL, "gemini-3.5-flash-lite"]:
+            if m and m not in base_models:
+                base_models.append(m)
+
+        audio_part = types.Part.from_bytes(data=audio_bytes, mime_type=clean_mime)
+        for model_name in base_models:
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=[prompt, audio_part],
+                    config=types.GenerateContentConfig(temperature=0.0),
+                )
+                text = (getattr(response, "text", None) or "").strip()
+                # Strip accidental surrounding quotes
+                if len(text) >= 2 and text[0] == text[-1] and text[0] in ('"', "'"):
+                    text = text[1:-1].strip()
+                return text, f"google_gemini ({model_name})"
+            except Exception as exc:
+                logger.warning("Gemini audio transcription failed on '%s': %s", model_name, exc)
+                continue
+        return None, "failed"
+    except Exception as exc:
+        logger.warning("Gemini audio transcription error: %s", exc)
+        return None, "failed"
+
+
 def _prompt_cache_key(system_prompt: str, user_prompt: str) -> str:
     payload = f"{system_prompt}\n---\n{user_prompt}".encode("utf-8")
     return hashlib.sha256(payload).hexdigest()

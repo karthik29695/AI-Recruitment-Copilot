@@ -6,6 +6,7 @@ BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."
 DEFAULT_DB_PATH = os.path.join(BACKEND_DIR, "recruitment_copilot.db").replace("\\", "/")
 DEFAULT_ENV_PATH = os.path.join(BACKEND_DIR, ".env")
 DEFAULT_VECTOR_DIR = os.path.join(BACKEND_DIR, "vector_store")
+DEFAULT_VOICE_UPLOAD_DIR = os.path.join(BACKEND_DIR, "uploads", "voice")
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "AI Recruitment Copilot"
@@ -15,6 +16,7 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
     DATABASE_URL: str = f"sqlite:///{DEFAULT_DB_PATH}"
     VECTOR_STORE_DIR: str = DEFAULT_VECTOR_DIR
+    VOICE_UPLOAD_DIR: str = DEFAULT_VOICE_UPLOAD_DIR
 
     # Embedding model (Milestone 2)
     EMBEDDING_MODEL_NAME: str = "all-MiniLM-L6-v2"
