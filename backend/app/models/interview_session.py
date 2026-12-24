@@ -15,6 +15,7 @@ class InterviewSession(Base):
     job_id = Column(Integer, ForeignKey("jobs.job_id"), nullable=False, index=True)
     difficulty = Column(String, default="Mixed")  # Basic | Intermediate | Advanced | Mixed
     interview_mode = Column(String, default="conversational")  # conversational | mcq | coding
+    is_official = Column(Boolean, default=False, index=True)  # False = private candidate practice
     status = Column(String, default="in_progress")  # in_progress | completed
     total_questions = Column(Integer, default=0)
     answered_questions = Column(Integer, default=0)

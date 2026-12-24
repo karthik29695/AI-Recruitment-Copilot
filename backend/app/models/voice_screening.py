@@ -14,6 +14,7 @@ class VoiceScreeningSession(Base):
     candidate_id = Column(Integer, ForeignKey("candidates.candidate_id"), nullable=False, index=True)
     job_id = Column(Integer, ForeignKey("jobs.job_id"), nullable=False, index=True)
     difficulty = Column(String, default="Mixed")  # Basic | Intermediate | Advanced | Mixed
+    is_official = Column(Boolean, default=False, index=True)  # False = private candidate practice
     status = Column(String, default="in_progress")  # in_progress | completed
     total_questions = Column(Integer, default=0)
     answered_questions = Column(Integer, default=0)

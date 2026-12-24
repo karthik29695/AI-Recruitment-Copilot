@@ -163,6 +163,9 @@ def run_milestone4_voice_tests():
             current_user=cand_user,
         )
         sid = detail.report.screening_id
+        # Mark official directly in DB to test recruiter dossier / ATS sync behavior
+        db.query(VoiceScreeningSession).filter(VoiceScreeningSession.screening_id == sid).update({"is_official": True})
+        db.commit()
         assert len(detail.turns) == 3
 
         # 5. Submit Turn 1 locally (brief answer), Turn 2 & 3 with mocked 3-criteria LLM prompt

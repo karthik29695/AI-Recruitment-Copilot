@@ -94,20 +94,37 @@ def _build_provider_payload(
     """Build authentic provider-specific JSON structure for outbound ATS synchronization."""
     interview_block = None
     if interview_session is not None:
+        session_type = (
+            "official_assessment"
+            if hasattr(interview_session, "attempt_id")
+            else ("voice_screening" if hasattr(interview_session, "screening_id") else "interview")
+        )
         interview_block = {
-            "session_id": getattr(interview_session, "session_id", getattr(interview_session, "screening_id", None)),
-            "session_type": "voice_screening" if hasattr(interview_session, "screening_id") else "interview",
+            "session_id": getattr(
+                interview_session,
+                "session_id",
+                getattr(interview_session, "screening_id", getattr(interview_session, "attempt_id", None)),
+            ),
+            "session_type": session_type,
             "difficulty": getattr(interview_session, "difficulty", "Mixed"),
             "overall_score": getattr(interview_session, "overall_score", None),
             "technical_score": getattr(
                 interview_session,
                 "technical_score",
-                getattr(interview_session, "technical_knowledge_score", None),
+                getattr(
+                    interview_session,
+                    "technical_knowledge_score",
+                    getattr(interview_session, "coding_score", None),
+                ),
             ),
             "communication_score": getattr(
                 interview_session,
                 "communication_score",
-                getattr(interview_session, "communication_skill_score", None),
+                getattr(
+                    interview_session,
+                    "communication_skill_score",
+                    getattr(interview_session, "voice_score", None),
+                ),
             ),
             "problem_solving_score": getattr(
                 interview_session,

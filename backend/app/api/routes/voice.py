@@ -85,6 +85,9 @@ def _user_can_access_screening(user: User, session: VoiceScreeningSession, cand:
     role = (user.role or "").lower()
     if role == "candidate":
         return cand.email.lower() == user.email.lower()
+    # Practice voice screens (is_official=False) are strictly private to the candidate
+    if not bool(getattr(session, "is_official", False)):
+        return False
     if _is_demo_operator(user):
         return bool(job.is_demo or companies_match(get_job_company(job), "Infosys"))
     org = get_user_company(user)
@@ -134,6 +137,7 @@ def serialize_voice_report(
         job_id=session.job_id,
         job_title=job.job_title,
         difficulty=session.difficulty or "Mixed",
+        is_official=bool(getattr(session, "is_official", False)),
         status=session.status,
         total_questions=session.total_questions or 0,
         answered_questions=session.answered_questions or 0,
@@ -190,7 +194,12 @@ def _finalize_voice_session(
     session.completed_at = now
     db.commit()
 
-    # Reuse ATS post-interview stage sync cleanly for voice screening outcomes
+    # Practice voice screens stay private: never update CandidateMatch status or emit ATS logs
+    if not bool(getattr(session, "is_official", False)):
+        db.refresh(session)
+        return session
+
+    # Reuse ATS post-interview stage sync cleanly for official voice screening outcomes
     match = (
         db.query(CandidateMatch)
         .filter(CandidateMatch.candidate_id == cand.candidate_id, CandidateMatch.job_id == job.job_id)
@@ -285,6 +294,7 @@ def start_voice_screening_session(
         candidate_id=cand.candidate_id,
         job_id=job.job_id,
         difficulty=norm_diff,
+        is_official=bool(payload.is_official) and (current_user.role or "").lower() != "candidate",
         status="in_progress",
         total_questions=len(prompts),
         answered_questions=0,

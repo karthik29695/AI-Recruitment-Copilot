@@ -445,12 +445,15 @@ export default function VoiceScreeningPanel({
       <form onSubmit={handleStartSession} className="rc-panel p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E2E8F0]">
           <div>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 text-[#475569] border border-[#CBD5E1] text-[11px] font-semibold mb-1 mr-2">
+              <span>Private Practice — Only You Can See Results</span>
+            </div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-50 text-[#7C3AED] border border-purple-200 text-[11px] font-semibold mb-1">
               <Mic className="w-3.5 h-3.5" />
-              <span>AI Voice Screening Studio • Speech-to-Text + 3-Criteria Evaluation</span>
+              <span>AI Voice Practice Studio • Speech-to-Text + 3-Criteria Coaching</span>
             </div>
             <h2 className="text-[16px] font-semibold text-[#111827]">
-              Hands-Free Voice Interview Screening
+              Hands-Free Voice Interview Practice
             </h2>
             <p className="text-[12px] text-[#64748B]">
               Speak answers aloud (or type transcript fallback). AI grades <strong>Technical Knowledge</strong>,{' '}

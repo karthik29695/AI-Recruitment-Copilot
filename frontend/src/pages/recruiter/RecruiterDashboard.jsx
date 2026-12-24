@@ -7,6 +7,8 @@ import ScoreBar from '../../components/ScoreBar';
 import InterviewReportCard from '../../components/InterviewReportCard';
 import VoiceScreeningReportCard from '../../components/VoiceScreeningReportCard';
 import RecruitmentAnalyticsDashboard from '../../components/RecruitmentAnalyticsDashboard';
+import AssessmentBuilderPanel from '../../components/AssessmentBuilderPanel';
+import AssessmentLeaderboardPanel from '../../components/AssessmentLeaderboardPanel';
 import { PipelineJourneyStepper, SystemStatusBar } from '../../components/AnalyticsCharts';
 import ATSIntegrationPanel from '../../components/ATSIntegrationPanel';
 import {
@@ -115,6 +117,7 @@ export default function RecruiterDashboard() {
   const [copilotOverview, setCopilotOverview] = useState(null);
   const [systemStatus, setSystemStatus] = useState(null);
   const [downloadingReport, setDownloadingReport] = useState(false);
+  const [assessmentSubTab, setAssessmentSubTab] = useState('builder'); // builder | leaderboard
 
   useEffect(() => {
     loadJobs();
@@ -474,6 +477,7 @@ export default function RecruiterDashboard() {
       icon: Users,
       count: candidates.length,
     },
+    { id: 'assessments', label: 'Assessments & Board', icon: Award },
     { id: 'interview_analytics', label: 'Analytics & Reports', icon: BarChart3 },
     { id: 'ats_integrations', label: 'ATS Integrations', icon: Link2 },
   ];
@@ -1607,6 +1611,34 @@ export default function RecruiterDashboard() {
                     {candidateAnalysis.latest_voice_screening && (
                       <VoiceScreeningReportCard report={candidateAnalysis.latest_voice_screening} />
                     )}
+                    {candidateAnalysis.latest_official_assessment && (
+                      <section className="rc-panel p-5 space-y-2.5 border-blue-200">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E2E8F0]">
+                          <h4 className="font-semibold text-[#111827] text-[14px] flex items-center gap-2">
+                            <Award className="w-4 h-4 text-[#2563EB]" />
+                            <span>Official Assessment Result — {candidateAnalysis.latest_official_assessment.title}</span>
+                          </h4>
+                          <span className="text-[18px] font-bold text-[#2563EB] tabular-nums">
+                            {candidateAnalysis.latest_official_assessment.overall_score}%
+                          </span>
+                        </div>
+                        <p className="text-[12px] text-[#475569]">{candidateAnalysis.latest_official_assessment.summary}</p>
+                        <div className="flex flex-wrap gap-2 text-[11px]">
+                          {candidateAnalysis.latest_official_assessment.mcq_score != null && (
+                            <span className="px-2 py-0.5 rounded bg-cyan-50 text-cyan-700 border border-cyan-200">MCQ: {candidateAnalysis.latest_official_assessment.mcq_score}%</span>
+                          )}
+                          {candidateAnalysis.latest_official_assessment.voice_score != null && (
+                            <span className="px-2 py-0.5 rounded bg-purple-50 text-[#7C3AED] border border-purple-200">Voice: {candidateAnalysis.latest_official_assessment.voice_score}%</span>
+                          )}
+                          {candidateAnalysis.latest_official_assessment.coding_score != null && (
+                            <span className="px-2 py-0.5 rounded bg-emerald-50 text-[#059669] border border-emerald-200">Coding: {candidateAnalysis.latest_official_assessment.coding_score}%</span>
+                          )}
+                          {candidateAnalysis.latest_official_assessment.written_score != null && (
+                            <span className="px-2 py-0.5 rounded bg-blue-50 text-[#1D4ED8] border border-blue-200">Written: {candidateAnalysis.latest_official_assessment.written_score}%</span>
+                          )}
+                        </div>
+                      </section>
+                    )}
 
                     {/* 4. Role-Specific & Difficulty-Calibrated Interview Questions */}
                     <section className="rc-panel p-6 space-y-4">
@@ -1702,6 +1734,47 @@ export default function RecruiterDashboard() {
       {/* ========================================================================= */}
       {/* TAB 4: INTERVIEW ANALYTICS DATA STORAGE                                   */}
       {/* ========================================================================= */}
+      {activeTab === 'assessments' && (
+        <div className="space-y-5">
+          <div className="flex items-center gap-1.5 bg-white p-1 rounded-[10px] border border-[#E2E8F0] w-fit">
+            <button
+              type="button"
+              onClick={() => setAssessmentSubTab('builder')}
+              className={`px-3.5 py-1.5 rounded-[7px] text-[12px] font-medium ${
+                assessmentSubTab === 'builder' ? 'bg-[#2563EB] text-white' : 'text-[#64748B] hover:bg-[#F8FAFC]'
+              }`}
+            >
+              Assessment Builder
+            </button>
+            <button
+              type="button"
+              onClick={() => setAssessmentSubTab('leaderboard')}
+              className={`px-3.5 py-1.5 rounded-[7px] text-[12px] font-medium ${
+                assessmentSubTab === 'leaderboard' ? 'bg-[#2563EB] text-white' : 'text-[#64748B] hover:bg-[#F8FAFC]'
+              }`}
+            >
+              Ranked Leaderboard
+            </button>
+          </div>
+          {assessmentSubTab === 'builder' ? (
+            <AssessmentBuilderPanel
+              jobs={jobs}
+              selectedJobId={selectedJobId ? String(selectedJobId) : ''}
+              onJobChange={(jid) => setSelectedJobId(Number(jid))}
+            />
+          ) : (
+            <AssessmentLeaderboardPanel
+              jobs={jobs}
+              selectedJobId={selectedJobId ? String(selectedJobId) : ''}
+              onJobChange={(jid) => setSelectedJobId(Number(jid))}
+              onStatusChanged={() => {
+                if (selectedJobId) loadCandidatesForJob(selectedJobId);
+              }}
+            />
+          )}
+        </div>
+      )}
+
       {activeTab === 'interview_analytics' && <RecruitmentAnalyticsDashboard />}
 
       {/* ========================================================================= */}

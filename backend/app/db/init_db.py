@@ -8,6 +8,12 @@ from app.models.skill_gap import SkillGapReport
 from app.models.interview_question import InterviewQuestion
 from app.models.interview_session import InterviewSession, InterviewTurn, InterviewAnalyticsRecord
 from app.models.voice_screening import VoiceScreeningSession, VoiceScreeningTurn
+from app.models.job_assessment import (
+    JobAssessment,
+    JobAssessmentQuestion,
+    AssessmentAttempt,
+    AssessmentResponse,
+)
 from app.models.feedback import UserFeedback
 from app.models.ats import ATSConnection, ATSSyncLog
 from app.core.security import get_password_hash
@@ -99,6 +105,16 @@ def init_db(db: Session):
             ats_cols = [r[1] for r in res_ats]
             if ats_cols and "api_token" not in ats_cols:
                 conn.execute(text("ALTER TABLE ats_connections ADD COLUMN api_token TEXT"))
+                conn.commit()
+
+            # Ensure historical mock & voice sessions default cleanly to private practice (is_official=0)
+            if is_cols and "is_official" not in is_cols:
+                conn.execute(text("ALTER TABLE interview_sessions ADD COLUMN is_official BOOLEAN DEFAULT 0"))
+                conn.commit()
+            res_vs = conn.execute(text("PRAGMA table_info(voice_screening_sessions)")).fetchall()
+            vs_cols = [r[1] for r in res_vs]
+            if vs_cols and "is_official" not in vs_cols:
+                conn.execute(text("ALTER TABLE voice_screening_sessions ADD COLUMN is_official BOOLEAN DEFAULT 0"))
                 conn.commit()
     except Exception as e:
         pass

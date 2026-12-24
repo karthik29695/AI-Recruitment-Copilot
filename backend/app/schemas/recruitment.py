@@ -89,6 +89,7 @@ class InterviewReportOut(BaseModel):
     job_title: str
     difficulty: str
     interview_mode: str = "conversational"
+    is_official: bool = False
     status: str
     total_questions: int
     answered_questions: int
@@ -115,6 +116,7 @@ class VoiceScreeningReportOut(BaseModel):
     job_id: int
     job_title: str
     difficulty: str = "Mixed"
+    is_official: bool = False
     status: str
     total_questions: int = 0
     answered_questions: int = 0
@@ -159,6 +161,7 @@ class CandidateDetailedEvaluation(BaseModel):
     questions: List[QuestionItem]
     latest_interview_report: Optional[InterviewReportOut] = None
     latest_voice_screening: Optional[VoiceScreeningReportOut] = None
+    latest_official_assessment: Optional[dict] = None
 
 class SkillGapReportOut(BaseModel):
     candidate_id: int
@@ -308,6 +311,7 @@ class InterviewSessionCreate(BaseModel):
     job_id: int
     difficulty: str = "Mixed"  # Basic | Intermediate | Advanced | Mixed
     interview_mode: str = "conversational"  # conversational | mcq | coding
+    is_official: bool = False  # Candidates always take private practice mocks here
     num_questions: int = 5
     use_llm: bool = False
 
@@ -464,6 +468,7 @@ class ATSSyncLogOut(BaseModel):
 class VoiceScreeningCreate(BaseModel):
     job_id: int
     difficulty: str = "Mixed"
+    is_official: bool = False  # Candidates always take private practice voice screens here
     num_questions: int = 3
 
 

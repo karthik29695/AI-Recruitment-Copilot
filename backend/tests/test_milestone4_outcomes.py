@@ -209,6 +209,9 @@ def run_milestone4_outcomes_tests():
             db=db,
             current_user=cand_u,
         )
+        # Mark official directly in DB to verify full recruiter dossier / analytics pipeline
+        db.query(VoiceScreeningSession).filter(VoiceScreeningSession.screening_id == vs.report.screening_id).update({"is_official": True})
+        db.commit()
         spoken = "I developed a recommendation system using collaborative filtering in Python and PyTorch, deployed with Docker and monitored in production achieving 16 percent CTR gain."
         for t in vs.turns:
             submit_voice_turn_transcript(

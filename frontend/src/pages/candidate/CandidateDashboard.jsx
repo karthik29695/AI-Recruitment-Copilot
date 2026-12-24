@@ -6,6 +6,7 @@ import StatusBadge from '../../components/StatusBadge';
 import ScoreBar from '../../components/ScoreBar';
 import InterviewSimulatorPanel from '../../components/InterviewSimulatorPanel';
 import VoiceScreeningPanel from '../../components/VoiceScreeningPanel';
+import OfficialAssessmentRunner from '../../components/OfficialAssessmentRunner';
 import { FeedbackWidget } from '../../components/AnalyticsCharts';
 import {
   getCandidateProfileApi,
@@ -210,8 +211,9 @@ export default function CandidateDashboard() {
     { id: 'dashboard', label: 'Dashboard & Profile', icon: User },
     { id: 'browse_jobs', label: 'Browse Jobs', icon: Briefcase, count: jobs.length },
     { id: 'applied_jobs', label: 'Jobs Applied', icon: Send, count: applications.length },
-    { id: 'interview_simulator', label: 'AI Interview Simulator', icon: Mic },
-    { id: 'voice_screening', label: 'Voice Screening', icon: Volume2 },
+    { id: 'official_assessments', label: 'Official Assessments', icon: Award },
+    { id: 'interview_simulator', label: 'Mock Practice (Private)', icon: Mic },
+    { id: 'voice_screening', label: 'Voice Practice (Private)', icon: Volume2 },
   ];
 
   const candidateDisplayName = profile?.name || user?.full_name || 'Candidate';
@@ -1006,7 +1008,17 @@ export default function CandidateDashboard() {
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 4: AI INTERVIEW SIMULATOR & EVALUATION REPORT                         */}
+      {/* TAB 4: OFFICIAL MIXED-FORMAT JOB ASSESSMENTS                              */}
+      {/* ========================================================================= */}
+      {activeTab === 'official_assessments' && (
+        <OfficialAssessmentRunner
+          preselectedJobId={simulatorJobId}
+          onSubmitted={loadAllData}
+        />
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB 5: PRIVATE MOCK INTERVIEW PRACTICE (CANDIDATE ONLY)                   */}
       {/* ========================================================================= */}
       {activeTab === 'interview_simulator' && (
         <div className="space-y-6">

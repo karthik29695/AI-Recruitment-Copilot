@@ -400,8 +400,21 @@ def delete_job_cascade(db: Session, job) -> None:
     from app.models.interview_question import InterviewQuestion
     from app.models.interview_session import InterviewSession, InterviewTurn, InterviewAnalyticsRecord
     from app.models.voice_screening import VoiceScreeningSession, VoiceScreeningTurn
+    from app.models.job_assessment import JobAssessment, JobAssessmentQuestion, AssessmentAttempt, AssessmentResponse
 
     job_id = job.job_id
+    assess_ids = [
+        aid for (aid,) in db.query(JobAssessment.assessment_id).filter(JobAssessment.job_id == job_id).all()
+    ]
+    if assess_ids:
+        att_ids = [
+            atid for (atid,) in db.query(AssessmentAttempt.attempt_id).filter(AssessmentAttempt.assessment_id.in_(assess_ids)).all()
+        ]
+        if att_ids:
+            db.query(AssessmentResponse).filter(AssessmentResponse.attempt_id.in_(att_ids)).delete(synchronize_session=False)
+            db.query(AssessmentAttempt).filter(AssessmentAttempt.attempt_id.in_(att_ids)).delete(synchronize_session=False)
+        db.query(JobAssessmentQuestion).filter(JobAssessmentQuestion.assessment_id.in_(assess_ids)).delete(synchronize_session=False)
+        db.query(JobAssessment).filter(JobAssessment.assessment_id.in_(assess_ids)).delete(synchronize_session=False)
     vs_ids = [
         vid for (vid,) in db.query(VoiceScreeningSession.screening_id).filter(VoiceScreeningSession.job_id == job_id).all()
     ]
@@ -595,6 +608,7 @@ def build_candidate_dossier(db: Session, job, cand) -> Dict[str, Any]:
         ],
         "latest_interview_report": _get_latest_interview_report_dict(db, job.job_id, cand.candidate_id),
         "latest_voice_screening": _get_latest_voice_screening_dict(db, job.job_id, cand.candidate_id),
+        "latest_official_assessment": _get_latest_official_assessment_dict(db, job.job_id, cand.candidate_id),
     }
 
 
@@ -609,6 +623,7 @@ def _get_latest_interview_report_dict(db: Session, job_id: int, candidate_id: in
             InterviewSession.job_id == job_id,
             InterviewSession.candidate_id == candidate_id,
             InterviewSession.status == "completed",
+            InterviewSession.is_official == True,
         )
         .order_by(InterviewSession.completed_at.desc())
         .first()
@@ -645,6 +660,46 @@ def _get_latest_interview_report_dict(db: Session, job_id: int, candidate_id: in
     }
 
 
+def _get_latest_official_assessment_dict(db: Session, job_id: int, candidate_id: int) -> Optional[Dict[str, Any]]:
+    from app.models.job_assessment import AssessmentAttempt, JobAssessment
+
+    att = (
+        db.query(AssessmentAttempt)
+        .filter(
+            AssessmentAttempt.job_id == job_id,
+            AssessmentAttempt.candidate_id == candidate_id,
+            AssessmentAttempt.status == "completed",
+        )
+        .order_by(AssessmentAttempt.completed_at.desc())
+        .first()
+    )
+    if not att:
+        return None
+    assess = db.query(JobAssessment).filter(JobAssessment.assessment_id == att.assessment_id).first()
+    return {
+        "attempt_id": att.attempt_id,
+        "assessment_id": att.assessment_id,
+        "title": assess.title if assess else "Official Assessment",
+        "overall_score": att.overall_score,
+        "total_points_earned": att.total_points_earned,
+        "total_points_possible": att.total_points_possible,
+        "mcq_score": att.mcq_score,
+        "voice_score": att.voice_score,
+        "coding_score": att.coding_score,
+        "written_score": att.written_score,
+        "avg_wpm": att.avg_wpm,
+        "total_filler_words": att.total_filler_words or 0,
+        "readiness_level": att.readiness_level,
+        "hiring_recommendation": att.hiring_recommendation,
+        "summary": att.summary,
+        "strengths": _safe_json_loads(att.strengths, []),
+        "improvement_areas": _safe_json_loads(att.improvement_areas, []),
+        "ats_status_after": att.ats_status_after,
+        "duration_seconds": att.duration_seconds or 0.0,
+        "completed_at": att.completed_at.isoformat() if att.completed_at else None,
+    }
+
+
 def _get_latest_voice_screening_dict(db: Session, job_id: int, candidate_id: int) -> Optional[Dict[str, Any]]:
     from app.models.voice_screening import VoiceScreeningSession
     from app.models.candidate import Candidate
@@ -656,6 +711,7 @@ def _get_latest_voice_screening_dict(db: Session, job_id: int, candidate_id: int
             VoiceScreeningSession.job_id == job_id,
             VoiceScreeningSession.candidate_id == candidate_id,
             VoiceScreeningSession.status == "completed",
+            VoiceScreeningSession.is_official == True,
         )
         .order_by(VoiceScreeningSession.completed_at.desc())
         .first()
@@ -691,4 +747,44 @@ def _get_latest_voice_screening_dict(db: Session, job_id: int, candidate_id: int
         "ats_status_after": sess.ats_status_after,
         "started_at": sess.started_at,
         "completed_at": sess.completed_at,
+    }
+
+
+def _get_latest_official_assessment_dict(db: Session, job_id: int, candidate_id: int) -> Optional[Dict[str, Any]]:
+    from app.models.job_assessment import AssessmentAttempt, JobAssessment
+
+    att = (
+        db.query(AssessmentAttempt)
+        .filter(
+            AssessmentAttempt.job_id == job_id,
+            AssessmentAttempt.candidate_id == candidate_id,
+            AssessmentAttempt.status == "completed",
+        )
+        .order_by(AssessmentAttempt.completed_at.desc())
+        .first()
+    )
+    if not att:
+        return None
+    assess = db.query(JobAssessment).filter(JobAssessment.assessment_id == att.assessment_id).first()
+    return {
+        "attempt_id": att.attempt_id,
+        "assessment_id": att.assessment_id,
+        "title": assess.title if assess else "Official Assessment",
+        "overall_score": att.overall_score,
+        "total_points_earned": att.total_points_earned,
+        "total_points_possible": att.total_points_possible,
+        "mcq_score": att.mcq_score,
+        "voice_score": att.voice_score,
+        "coding_score": att.coding_score,
+        "written_score": att.written_score,
+        "avg_wpm": att.avg_wpm,
+        "total_filler_words": att.total_filler_words or 0,
+        "readiness_level": att.readiness_level,
+        "hiring_recommendation": att.hiring_recommendation,
+        "summary": att.summary,
+        "strengths": _safe_json_loads(att.strengths, []),
+        "improvement_areas": _safe_json_loads(att.improvement_areas, []),
+        "ats_status_after": att.ats_status_after,
+        "duration_seconds": att.duration_seconds or 0.0,
+        "completed_at": att.completed_at.isoformat() if att.completed_at else None,
     }

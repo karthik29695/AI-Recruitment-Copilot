@@ -15,6 +15,7 @@ from app.api.routes.interview import router as interview_router
 from app.api.routes.ats import router as ats_router
 from app.api.routes.voice import router as voice_router
 from app.api.routes.analytics import router as analytics_router
+from app.api.routes.assessments import router as assessments_router
 from app.models.ats import ATSConnection
 from app.models.user import User
 from app.services.vector_store import vector_store
@@ -56,6 +57,7 @@ app.include_router(interview_router, prefix=settings.API_V1_STR)
 app.include_router(ats_router, prefix=settings.API_V1_STR)
 app.include_router(voice_router, prefix=settings.API_V1_STR)
 app.include_router(analytics_router, prefix=settings.API_V1_STR)
+app.include_router(assessments_router, prefix=settings.API_V1_STR)
 
 @app.get("/")
 def root():

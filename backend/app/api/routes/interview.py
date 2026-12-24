@@ -85,6 +85,7 @@ def serialize_session_report(session: InterviewSession, cand: Candidate, job: Jo
         job_title=job.job_title,
         difficulty=session.difficulty or "Mixed",
         interview_mode=getattr(session, "interview_mode", None) or "conversational",
+        is_official=bool(getattr(session, "is_official", False)),
         status=session.status,
         total_questions=session.total_questions or 0,
         answered_questions=session.answered_questions or 0,
@@ -167,6 +168,9 @@ def _user_can_view_session(current_user: User, session: InterviewSession, cand: 
     role = (current_user.role or "").lower()
     if role == "candidate":
         return (cand.user_id == current_user.id) or (cand.email.lower() == current_user.email.lower())
+    # Private practice mocks (is_official=False) are strictly hidden from Recruiters & Admins
+    if not bool(getattr(session, "is_official", False)):
+        return False
     if role == "recruiter":
         if current_user.email.lower() == DEMO_RECRUITER_EMAIL.lower():
             return bool(job.is_demo or job.created_by_user_id == current_user.id)
@@ -209,7 +213,11 @@ def _finalize_interview_session(db: Session, session: InterviewSession, cand: Ca
     db.commit()
     db.refresh(session)
 
-    # Update CandidateMatch status & trigger post-interview ATS stage sync
+    # Practice mock interviews stay strictly private: zero ATS sync, zero status mutations, zero recruiter analytics
+    if not bool(getattr(session, "is_official", False)):
+        return session
+
+    # Update CandidateMatch status & trigger post-interview ATS stage sync (official only)
     match = (
         db.query(CandidateMatch)
         .filter(CandidateMatch.candidate_id == cand.candidate_id, CandidateMatch.job_id == job.job_id)
@@ -395,6 +403,7 @@ def start_interview_session(
         job_id=job.job_id,
         difficulty=norm_diff,
         interview_mode=mode,
+        is_official=bool(payload.is_official) and (current_user.role or "").lower() != "candidate",
         status="in_progress",
         total_questions=len(questions),
         answered_questions=0,

@@ -158,6 +158,9 @@ def run_milestone3_interview_tests():
             current_user=cand_user,
         )
         session_id = session_detail.report.session_id
+        # Mark official directly in DB to verify legacy official recruiter/ATS reporting flow
+        db.query(InterviewSession).filter(InterviewSession.session_id == session_id).update({"is_official": True})
+        db.commit()
         assert session_detail.report.status == "in_progress"
         assert len(session_detail.turns) == 4
         assert all(t.difficulty_level == "Advanced" for t in session_detail.turns)

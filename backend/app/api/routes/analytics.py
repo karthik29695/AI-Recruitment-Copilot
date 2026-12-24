@@ -32,6 +32,7 @@ from app.models.feedback import UserFeedback
 from app.models.interview_question import InterviewQuestion
 from app.models.interview_session import InterviewSession
 from app.models.job import Job
+from app.models.job_assessment import AssessmentAttempt
 from app.models.skill_gap import SkillGapReport
 from app.models.user import User
 from app.models.voice_screening import VoiceScreeningSession
@@ -125,10 +126,12 @@ def _compute_org_overview(db: Session, current_user: User) -> Dict[str, Any]:
     else:
         parsed_candidates = len([c for c in all_cands if not c.is_demo and (c.candidate_id in cand_map or c.uploaded_by_user_id == current_user.id)])
 
-    # Interviews & Voice Screenings scoped to org jobs (exclude demo candidates for real orgs)
+    # Strictly official assessments & official sessions only (exclude private candidate practice)
     demo_cand_ids = {c.candidate_id for c in all_cands if c.is_demo}
     interviews_raw = (
-        db.query(InterviewSession).filter(InterviewSession.job_id.in_(job_ids)).all()
+        db.query(InterviewSession)
+        .filter(InterviewSession.job_id.in_(job_ids), InterviewSession.is_official == True)
+        .all()
         if job_ids
         else []
     )
@@ -136,12 +139,22 @@ def _compute_org_overview(db: Session, current_user: User) -> Dict[str, Any]:
     completed_interviews = [s for s in interviews if s.status == "completed" and s.overall_score is not None]
 
     voice_raw = (
-        db.query(VoiceScreeningSession).filter(VoiceScreeningSession.job_id.in_(job_ids)).all()
+        db.query(VoiceScreeningSession)
+        .filter(VoiceScreeningSession.job_id.in_(job_ids), VoiceScreeningSession.is_official == True)
+        .all()
         if job_ids
         else []
     )
     voice_sessions = [v for v in voice_raw if is_demo or v.candidate_id not in demo_cand_ids]
     completed_voice = [v for v in voice_sessions if v.status == "completed" and v.overall_score is not None]
+
+    official_attempts_raw = (
+        db.query(AssessmentAttempt).filter(AssessmentAttempt.job_id.in_(job_ids)).all()
+        if job_ids
+        else []
+    )
+    official_attempts = [a for a in official_attempts_raw if is_demo or a.candidate_id not in demo_cand_ids]
+    completed_official_attempts = [a for a in official_attempts if a.status == "completed" and a.overall_score is not None]
 
     # Generated questions count
     questions_count = (
@@ -191,14 +204,20 @@ def _compute_org_overview(db: Session, current_user: User) -> Dict[str, Any]:
     # KPI averages
     avg_match = round(sum(m.match_score or 0.0 for m in matches) / len(matches), 1) if matches else 0.0
     avg_hiring = round(sum(m.hiring_score or 0.0 for m in matches) / len(matches), 1) if matches else 0.0
+    combined_iv_scores = [s.overall_score for s in completed_interviews] + [
+        a.overall_score for a in completed_official_attempts
+    ]
     avg_interview = (
-        round(sum(s.overall_score or 0.0 for s in completed_interviews) / len(completed_interviews), 1)
-        if completed_interviews
+        round(sum(combined_iv_scores) / len(combined_iv_scores), 1)
+        if combined_iv_scores
         else 0.0
     )
+    combined_voice_scores = [v.overall_score for v in completed_voice] + [
+        a.voice_score for a in completed_official_attempts if a.voice_score is not None
+    ]
     avg_voice = (
-        round(sum(v.overall_score or 0.0 for v in completed_voice) / len(completed_voice), 1)
-        if completed_voice
+        round(sum(combined_voice_scores) / len(combined_voice_scores), 1)
+        if combined_voice_scores
         else 0.0
     )
 
@@ -264,6 +283,9 @@ def _compute_org_overview(db: Session, current_user: User) -> Dict[str, Any]:
         jm = [m for m in matches if m.job_id == j.job_id]
         ji = [s for s in completed_interviews if s.job_id == j.job_id]
         jv = [v for v in completed_voice if v.job_id == j.job_id]
+        ja = [a for a in completed_official_attempts if a.job_id == j.job_id]
+        j_iv_scores = [s.overall_score or 0.0 for s in ji] + [a.overall_score or 0.0 for a in ja]
+        j_v_scores = [v.overall_score or 0.0 for v in jv] + [a.voice_score for a in ja if a.voice_score is not None]
         j_short = sum(1 for m in jm if m.status in ("Shortlisted", "Offer Extended", "Hired", "Selected"))
         role_pipeline.append({
             "job_id": j.job_id,
@@ -271,13 +293,13 @@ def _compute_org_overview(db: Session, current_user: User) -> Dict[str, Any]:
             "department": j.department or "General",
             "applicants": len(jm),
             "avg_match_score": round(sum(m.match_score or 0.0 for m in jm) / len(jm), 1) if jm else 0.0,
-            "avg_interview_score": round(sum(s.overall_score or 0.0 for s in ji) / len(ji), 1) if ji else None,
-            "avg_voice_score": round(sum(v.overall_score or 0.0 for v in jv) / len(jv), 1) if jv else None,
+            "avg_interview_score": round(sum(j_iv_scores) / len(j_iv_scores), 1) if j_iv_scores else None,
+            "avg_voice_score": round(sum(j_v_scores) / len(j_v_scores), 1) if j_v_scores else None,
             "shortlisted_count": j_short,
         })
     role_pipeline.sort(key=lambda r: (r["applicants"], r["avg_match_score"]), reverse=True)
 
-    # 11-step End-to-End Workflow Telemetry Counts
+    # 11-step End-to-End Workflow Telemetry Counts (official assessments only!)
     workflow_counts = {
         "job_descriptions": len(jobs),
         "resumes_uploaded": parsed_candidates,
@@ -286,8 +308,8 @@ def _compute_org_overview(db: Session, current_user: User) -> Dict[str, Any]:
         "candidates_matched": total_apps,
         "shortlisted": shortlisted_or_hired,
         "interview_questions": questions_count,
-        "voice_screenings": len(voice_sessions),
-        "ai_evaluations": len(completed_interviews) + len(completed_voice),
+        "voice_screenings": len(voice_sessions) + sum(1 for a in official_attempts if a.voice_score is not None),
+        "ai_evaluations": len(completed_interviews) + len(completed_voice) + len(completed_official_attempts),
         "dashboard_reports": len(role_pipeline),
         "final_selected": hired_count,
     }

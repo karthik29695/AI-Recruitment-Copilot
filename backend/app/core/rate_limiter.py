@@ -24,6 +24,8 @@ AI_ROUTE_MARKERS = (
     "/answer",
     "/voice/sessions/",
     "/voice/transcribe",
+    "/generate-mix",
+    "/respond",
     "/upload_jd",
     "/upload_resume",
     "/apply",

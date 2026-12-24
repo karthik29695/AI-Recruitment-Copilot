@@ -7,6 +7,8 @@ import ScoreBar from '../../components/ScoreBar';
 import InterviewReportCard from '../../components/InterviewReportCard';
 import VoiceScreeningReportCard from '../../components/VoiceScreeningReportCard';
 import RecruitmentAnalyticsDashboard from '../../components/RecruitmentAnalyticsDashboard';
+import AssessmentBuilderPanel from '../../components/AssessmentBuilderPanel';
+import AssessmentLeaderboardPanel from '../../components/AssessmentLeaderboardPanel';
 import { PipelineJourneyStepper, SystemStatusBar } from '../../components/AnalyticsCharts';
 import ATSIntegrationPanel from '../../components/ATSIntegrationPanel';
 import {
@@ -66,6 +68,7 @@ export default function HRDashboard() {
   const [loadingAnalytics, setLoadingAnalytics] = useState(true);
   const [copilotOverview, setCopilotOverview] = useState(null);
   const [systemStatus, setSystemStatus] = useState(null);
+  const [assessmentSubTab, setAssessmentSubTab] = useState('builder');
 
   // Requisitions State
   const [requisitions, setRequisitions] = useState([]);
@@ -410,6 +413,7 @@ export default function HRDashboard() {
       icon: Users,
       count: candidates.length,
     },
+    { id: 'assessments', label: 'Assessments & Board', icon: Award },
     { id: 'interview_analytics', label: 'Analytics & Reports', icon: BarChart3 },
     { id: 'ats_integrations', label: 'ATS Integrations', icon: Link2 },
   ];
@@ -1165,6 +1169,36 @@ export default function HRDashboard() {
       {/* ========================================================================= */}
       {/* TAB 4: INTERVIEW ANALYTICS DATA STORAGE                                   */}
       {/* ========================================================================= */}
+      {activeTab === 'assessments' && (
+        <div className="space-y-5">
+          <div className="flex items-center gap-1.5 bg-white p-1 rounded-[10px] border border-[#E2E8F0] w-fit">
+            <button
+              type="button"
+              onClick={() => setAssessmentSubTab('builder')}
+              className={`px-3.5 py-1.5 rounded-[7px] text-[12px] font-medium ${
+                assessmentSubTab === 'builder' ? 'bg-[#2563EB] text-white' : 'text-[#64748B] hover:bg-[#F8FAFC]'
+              }`}
+            >
+              Assessment Builder
+            </button>
+            <button
+              type="button"
+              onClick={() => setAssessmentSubTab('leaderboard')}
+              className={`px-3.5 py-1.5 rounded-[7px] text-[12px] font-medium ${
+                assessmentSubTab === 'leaderboard' ? 'bg-[#2563EB] text-white' : 'text-[#64748B] hover:bg-[#F8FAFC]'
+              }`}
+            >
+              Ranked Leaderboard
+            </button>
+          </div>
+          {assessmentSubTab === 'builder' ? (
+            <AssessmentBuilderPanel jobs={requisitions} />
+          ) : (
+            <AssessmentLeaderboardPanel jobs={requisitions} onStatusChanged={loadCandidates} />
+          )}
+        </div>
+      )}
+
       {activeTab === 'interview_analytics' && <RecruitmentAnalyticsDashboard />}
 
       {/* ========================================================================= */}
@@ -1731,6 +1765,15 @@ export default function HRDashboard() {
                     )}
                     {dossierData.latest_voice_screening && (
                       <VoiceScreeningReportCard report={dossierData.latest_voice_screening} />
+                    )}
+                    {dossierData.latest_official_assessment && (
+                      <div className="bg-[#EFF6FF]/60 p-3.5 rounded-[10px] border border-blue-200 space-y-2 text-[12px]">
+                        <div className="flex items-center justify-between font-semibold text-[#111827]">
+                          <span>Official Assessment — {dossierData.latest_official_assessment.title}</span>
+                          <span className="text-[#2563EB] tabular-nums">{dossierData.latest_official_assessment.overall_score}%</span>
+                        </div>
+                        <p className="text-[#475569]">{dossierData.latest_official_assessment.summary}</p>
+                      </div>
                     )}
 
                     {/* Stored Interview Prep Questions */}

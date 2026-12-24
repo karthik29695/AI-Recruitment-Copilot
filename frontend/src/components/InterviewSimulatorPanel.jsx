@@ -328,12 +328,15 @@ export default function InterviewSimulatorPanel({
       <form onSubmit={handleStartSimulation} className="rc-panel p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E2E8F0]">
           <div>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 text-[#475569] border border-[#CBD5E1] text-[11px] font-semibold mb-1.5">
+              <span>Private Practice Mode — Visible Only to You (Does Not Affect Hiring Status)</span>
+            </div>
             <h2 className="text-[15px] font-semibold text-[#111827] flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#2563EB]" />
-              <span>AI Interview Studio — Choose Interview Format</span>
+              <span>AI Mock Interview Studio — Choose Practice Format</span>
             </h2>
             <p className="text-[12px] text-[#64748B] mt-0.5">
-              Practice role-specific Open-Ended Q&amp;A, Multiple Choice Questions (MCQs), or Live Python Coding Challenges.
+              Practice role-specific Open-Ended Q&amp;A, Multiple Choice Questions (MCQs), or Live Python Coding Challenges freely before taking Official Assessments.
             </p>
           </div>
           {activeSession && (
