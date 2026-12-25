@@ -6,6 +6,13 @@ export async function getCandidateProfileApi() {
   });
 }
 
+export async function updateCandidateSkillsApi(skills) {
+  return await apiRequest('/candidate/skills', {
+    method: 'PUT',
+    body: JSON.stringify({ skills }),
+  });
+}
+
 export async function uploadCandidateResumeApi(file) {
   const formData = new FormData();
   formData.append('file', file);

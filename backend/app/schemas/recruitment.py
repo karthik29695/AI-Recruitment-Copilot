@@ -39,6 +39,9 @@ class CandidateSimpleOut(BaseModel):
     class Config:
         from_attributes = True
 
+class CandidateSkillsUpdate(BaseModel):
+    skills: List[str]
+
 class LearningRecommendationItem(BaseModel):
     skill: str
     course_title: str

@@ -8,6 +8,8 @@ from app.schemas.auth import (
     UserRegister,
     UserLogin,
     UserOut,
+    UserProfileUpdate,
+    PasswordChangeRequest,
     TokenResponse,
     DemoAccount
 )
@@ -118,6 +120,69 @@ def login(credentials: UserLogin, db: Session = Depends(get_db)):
 def read_current_user(current_user: User = Depends(get_current_user)):
     """Get the authenticated user's profile details."""
     return _serialize_user(current_user)
+
+@router.put("/me", response_model=UserOut)
+def update_current_user_profile(
+    payload: UserProfileUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Update authenticated user's profile details (name, mobile number, organization/institution)."""
+    old_org = (current_user.company_or_institution or "").strip()
+
+    if payload.full_name is not None:
+        cleaned_name = payload.full_name.strip()
+        if not cleaned_name:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Full name cannot be empty.",
+            )
+        current_user.full_name = cleaned_name
+
+    if payload.phone is not None:
+        current_user.phone = payload.phone.strip() or None
+
+    if payload.company_or_institution is not None:
+        current_user.company_or_institution = payload.company_or_institution.strip() or None
+
+    # Keep linked Candidate record in sync for candidate accounts
+    cand = db.query(Candidate).filter(Candidate.user_id == current_user.id).first()
+    if cand:
+        if payload.full_name is not None:
+            cand.name = current_user.full_name
+        if payload.phone is not None:
+            cand.phone = current_user.phone or ""
+        if payload.company_or_institution is not None:
+            cand_edu = (cand.education or "").strip()
+            # Only mirror org/institution into education if education wasn't parsed from a resume separately
+            if not cand_edu or cand_edu == old_org:
+                cand.education = current_user.company_or_institution or ""
+
+    db.commit()
+    db.refresh(current_user)
+    return _serialize_user(current_user)
+
+@router.post("/change-password")
+def change_password(
+    payload: PasswordChangeRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Change authenticated user's password after verifying their current password."""
+    if not verify_password(payload.current_password, current_user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect.",
+        )
+    if payload.new_password == payload.current_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must be different from your current password.",
+        )
+
+    current_user.hashed_password = get_password_hash(payload.new_password)
+    db.commit()
+    return {"status": "success", "message": "Password updated successfully."}
 
 @router.get("/demo-accounts", response_model=List[DemoAccount])
 def get_demo_accounts():

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { loginApi, registerApi, getMeApi } from '../api/auth';
+import { loginApi, registerApi, getMeApi, updateProfileApi } from '../api/auth';
 
 const AuthContext = createContext(null);
 
@@ -40,6 +40,13 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
+  const updateUserProfile = async (payload) => {
+    const updated = await updateProfileApi(payload);
+    setUser(updated);
+    window.dispatchEvent(new CustomEvent('rc:profile-updated', { detail: updated }));
+    return updated;
+  };
+
   const logout = () => {
     localStorage.removeItem('rc_token');
     setToken(null);
@@ -56,6 +63,7 @@ export function AuthProvider({ children }) {
         loading,
         login,
         register,
+        updateUserProfile,
         logout,
       }}
     >

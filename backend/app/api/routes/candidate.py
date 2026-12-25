@@ -13,7 +13,8 @@ from app.models.skill_gap import SkillGapReport
 from app.models.interview_question import InterviewQuestion
 from app.schemas.recruitment import (
     ResumeUploadResponse, 
-    CandidateSimpleOut, 
+    CandidateSimpleOut,
+    CandidateSkillsUpdate,
     CandidateJobItem, 
     CandidateApplicationOut, 
     ApplicationResponse,
@@ -80,6 +81,70 @@ def get_candidate_profile(
         db.add(cand)
         db.commit()
         db.refresh(cand)
+    return CandidateSimpleOut.model_validate(cand)
+
+@router.put("/skills", response_model=CandidateSimpleOut)
+def update_candidate_skills(
+    payload: CandidateSkillsUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Allow candidate to manually add, edit, or remove parsed skills and re-index embeddings."""
+    cand = db.query(Candidate).filter(Candidate.user_id == current_user.id).first()
+    if not cand:
+        cand = db.query(Candidate).filter(Candidate.email == current_user.email).first()
+    if not cand:
+        cand = Candidate(
+            user_id=current_user.id,
+            name=current_user.full_name,
+            email=current_user.email,
+            phone=current_user.phone or "",
+            education=current_user.company_or_institution or "",
+            experience="",
+            skills="",
+            resume_path="",
+            is_demo=False,
+        )
+        db.add(cand)
+        db.commit()
+        db.refresh(cand)
+
+    cleaned: List[str] = []
+    seen = set()
+    for raw in payload.skills or []:
+        # Collapse extra whitespace and drop empty entries / accidental commas
+        parts = [p.strip() for p in str(raw or "").split(",")]
+        for part in parts:
+            skill = " ".join(part.split())[:80]
+            if not skill:
+                continue
+            key = skill.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            cleaned.append(skill)
+            if len(cleaned) >= 100:
+                break
+        if len(cleaned) >= 100:
+            break
+
+    cand.user_id = current_user.id
+    cand.skills = ", ".join(cleaned)
+    db.commit()
+    db.refresh(cand)
+
+    # Keep FAISS vector embedding synchronized so job preview match scores stay accurate
+    vector_store.upsert_candidate(
+        cand.candidate_id,
+        build_candidate_embedding_text(
+            skills=cand.skills or "",
+            experience=cand.experience or "",
+            education=cand.education or "",
+            projects=cand.projects or "",
+            certifications=cand.certifications or "",
+        ),
+    )
+
     return CandidateSimpleOut.model_validate(cand)
 
 @router.post("/upload_resume", response_model=ResumeUploadResponse)

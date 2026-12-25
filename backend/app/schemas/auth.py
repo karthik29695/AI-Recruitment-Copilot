@@ -19,6 +19,15 @@ class UserLogin(BaseModel):
     password: str
     role: Optional[UserRole] = None  # Optional check if user is logging into a specific role portal
 
+class UserProfileUpdate(BaseModel):
+    full_name: Optional[str] = Field(None, min_length=1, max_length=120)
+    phone: Optional[str] = Field(None, max_length=40)
+    company_or_institution: Optional[str] = Field(None, max_length=160)
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str = Field(..., min_length=1)
+    new_password: str = Field(..., min_length=6, max_length=128)
+
 class UserOut(BaseModel):
     id: int
     email: EmailStr

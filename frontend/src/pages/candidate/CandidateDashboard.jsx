@@ -10,6 +10,7 @@ import OfficialAssessmentRunner from '../../components/OfficialAssessmentRunner'
 import { FeedbackWidget } from '../../components/AnalyticsCharts';
 import {
   getCandidateProfileApi,
+  updateCandidateSkillsApi,
   uploadCandidateResumeApi,
   getCandidateJobsApi,
   applyToJobApi,
@@ -37,6 +38,9 @@ import {
   Mic,
   Play,
   Volume2,
+  Pencil,
+  Plus,
+  Save,
 } from 'lucide-react';
 
 export default function CandidateDashboard() {
@@ -67,8 +71,22 @@ export default function CandidateDashboard() {
   const [applications, setApplications] = useState([]);
   const [loadingApplications, setLoadingApplications] = useState(false);
 
+  // Manual Skill Editing State
+  const [editingSkills, setEditingSkills] = useState(false);
+  const [draftSkills, setDraftSkills] = useState([]);
+  const [newSkillInput, setNewSkillInput] = useState('');
+  const [editingSkillIdx, setEditingSkillIdx] = useState(null);
+  const [editingSkillText, setEditingSkillText] = useState('');
+  const [savingSkills, setSavingSkills] = useState(false);
+  const [skillFeedback, setSkillFeedback] = useState(null);
+
   useEffect(() => {
     loadAllData();
+    const handleProfileUpdated = () => {
+      loadProfile();
+    };
+    window.addEventListener('rc:profile-updated', handleProfileUpdated);
+    return () => window.removeEventListener('rc:profile-updated', handleProfileUpdated);
   }, []);
 
   async function loadAllData() {
@@ -171,6 +189,133 @@ export default function CandidateDashboard() {
   const skillsList = profile?.skills
     ? profile.skills.split(',').map((s) => s.trim()).filter(Boolean)
     : [];
+
+  function startEditingSkills() {
+    setDraftSkills([...skillsList]);
+    setNewSkillInput('');
+    setEditingSkillIdx(null);
+    setEditingSkillText('');
+    setSkillFeedback(null);
+    setEditingSkills(true);
+  }
+
+  function cancelEditingSkills() {
+    setEditingSkills(false);
+    setDraftSkills([]);
+    setNewSkillInput('');
+    setEditingSkillIdx(null);
+    setEditingSkillText('');
+  }
+
+  function handleAddDraftSkill() {
+    const rawParts = newSkillInput
+      .split(',')
+      .map((s) => s.replace(/\s+/g, ' ').trim())
+      .filter(Boolean);
+    if (rawParts.length === 0) return;
+
+    const existingLower = new Set(draftSkills.map((s) => s.toLowerCase()));
+    const added = [];
+    const duplicates = [];
+
+    for (const part of rawParts) {
+      if (existingLower.has(part.toLowerCase())) {
+        duplicates.push(part);
+      } else {
+        existingLower.add(part.toLowerCase());
+        added.push(part.slice(0, 80));
+      }
+    }
+
+    if (added.length > 0) {
+      setDraftSkills((prev) => [...prev, ...added]);
+      setSkillFeedback(
+        duplicates.length > 0
+          ? { type: 'error', message: `Skipped duplicate skill(s): ${duplicates.join(', ')}` }
+          : null
+      );
+    } else if (duplicates.length > 0) {
+      setSkillFeedback({ type: 'error', message: `'${duplicates[0]}' is already in your skill list.` });
+    }
+    setNewSkillInput('');
+  }
+
+  function handleRemoveDraftSkill(idx) {
+    setDraftSkills((prev) => prev.filter((_, i) => i !== idx));
+    if (editingSkillIdx === idx) {
+      setEditingSkillIdx(null);
+      setEditingSkillText('');
+    }
+  }
+
+  function startInlineSkillRename(idx) {
+    setEditingSkillIdx(idx);
+    setEditingSkillText(draftSkills[idx] || '');
+    setSkillFeedback(null);
+  }
+
+  function commitInlineSkillRename() {
+    if (editingSkillIdx === null) return;
+    const cleaned = editingSkillText.replace(/\s+/g, ' ').replace(/,/g, '').trim().slice(0, 80);
+    if (!cleaned) {
+      setEditingSkillIdx(null);
+      setEditingSkillText('');
+      return;
+    }
+    const isDup = draftSkills.some(
+      (s, i) => i !== editingSkillIdx && s.toLowerCase() === cleaned.toLowerCase()
+    );
+    if (isDup) {
+      setSkillFeedback({ type: 'error', message: `'${cleaned}' already exists.` });
+      return;
+    }
+    setDraftSkills((prev) => prev.map((s, i) => (i === editingSkillIdx ? cleaned : s)));
+    setEditingSkillIdx(null);
+    setEditingSkillText('');
+    setSkillFeedback(null);
+  }
+
+  async function handleSaveSkills() {
+    // Also commit any un-submitted text typed in the Add box
+    let pendingList = [...draftSkills];
+    const extraRaw = newSkillInput.trim();
+    if (extraRaw) {
+      const lower = new Set(pendingList.map((s) => s.toLowerCase()));
+      extraRaw
+        .split(',')
+        .map((s) => s.replace(/\s+/g, ' ').trim())
+        .filter(Boolean)
+        .forEach((p) => {
+          if (!lower.has(p.toLowerCase())) {
+            lower.add(p.toLowerCase());
+            pendingList.push(p.slice(0, 80));
+          }
+        });
+    }
+
+    setSavingSkills(true);
+    setSkillFeedback(null);
+    try {
+      const updated = await updateCandidateSkillsApi(pendingList);
+      setProfile(updated);
+      setEditingSkills(false);
+      setNewSkillInput('');
+      setEditingSkillIdx(null);
+      setEditingSkillText('');
+      setSkillFeedback({
+        type: 'success',
+        message: 'Skills updated and re-indexed for job matching.',
+      });
+      await Promise.all([loadJobs(), loadApplications()]);
+    } catch (err) {
+      setSkillFeedback({
+        type: 'error',
+        message: err.message || 'Could not save skills.',
+      });
+    } finally {
+      setSavingSkills(false);
+    }
+  }
 
   let projectsList = [];
   if (profile?.projects) {
@@ -549,25 +694,203 @@ export default function CandidateDashboard() {
           <div className="lg:col-span-4 space-y-6">
             {/* Technical Skills */}
             <section className="rc-panel p-5 space-y-3.5">
-              <div className="flex items-center justify-between pb-3 border-b border-[#DCE5E9]">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#DCE5E9]">
                 <div className="flex items-center gap-2">
                   <Award className="w-4 h-4 text-[#176B87]" strokeWidth={1.75} />
                   <h2 className="text-[14px] font-semibold text-[#20313B]">
                     Technical Skills
                   </h2>
                 </div>
-                <span className="rc-tag tabular-nums">
-                  {skillsList.length}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="rc-tag tabular-nums">
+                    {editingSkills ? draftSkills.length : skillsList.length}
+                  </span>
+                  {!editingSkills ? (
+                    <button
+                      type="button"
+                      onClick={startEditingSkills}
+                      className="inline-flex items-center gap-1 h-7 px-2 rounded-[6px] text-[11px] font-medium text-[#176B87] hover:bg-[#EAF1F4] border border-[#DCE5E9] transition-colors"
+                      title="Add, edit, or remove skills"
+                    >
+                      <Pencil className="w-3 h-3" />
+                      <span>Edit</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={cancelEditingSkills}
+                      className="inline-flex items-center gap-1 h-7 px-2 rounded-[6px] text-[11px] font-medium text-[#657780] hover:text-[#20313B] hover:bg-[#F7F9FA] border border-[#DCE5E9] transition-colors"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
               </div>
 
               <p className="text-[12px] text-[#657780]">
-                Canonical skills mapped from your resume for job matching.
+                {editingSkills
+                  ? 'Add missing skills, click a skill to rename it, or remove inaccurate ones.'
+                  : 'Canonical skills mapped from your resume for job matching.'}
               </p>
 
-              {skillsList.length === 0 ? (
-                <div className="py-6 text-center text-[12px] text-[#657780] bg-[#F7F9FA] rounded-[8px] border border-dashed border-[#DCE5E9] p-4">
-                  Upload your resume to extract skills like Python, DSA, Machine Learning, Docker, SQL, etc.
+              {skillFeedback && (
+                <div
+                  className={`px-3 py-2 rounded-[8px] border text-[11.5px] flex items-center gap-2 ${
+                    skillFeedback.type === 'success'
+                      ? 'bg-[#E8F4F0] border-[#CBE4DC] text-[#25836D]'
+                      : 'bg-[#F9EBEB] border-[#E7CACA] text-[#C45D5D]'
+                  }`}
+                >
+                  {skillFeedback.type === 'success' ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                  )}
+                  <span className="flex-1">{skillFeedback.message}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSkillFeedback(null)}
+                    className="p-0.5 hover:opacity-75"
+                    aria-label="Dismiss skill notice"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              )}
+
+              {editingSkills ? (
+                <div className="space-y-3">
+                  {/* Add Skill Input */}
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={newSkillInput}
+                      onChange={(e) => setNewSkillInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddDraftSkill();
+                        }
+                      }}
+                      placeholder="Add skill (e.g., Kubernetes)..."
+                      className="rc-input h-8 text-[12px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddDraftSkill}
+                      disabled={!newSkillInput.trim()}
+                      className="rc-btn-secondary h-8 px-2.5 text-[12px] flex-shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5 text-[#176B87]" />
+                      <span>Add</span>
+                    </button>
+                  </div>
+
+                  {/* Editable Chips */}
+                  {draftSkills.length === 0 ? (
+                    <div className="py-5 text-center text-[12px] text-[#657780] bg-[#F7F9FA] rounded-[8px] border border-dashed border-[#DCE5E9] p-3">
+                      No skills added yet. Type a skill above and press Enter.
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5 max-h-72 overflow-y-auto rc-scroll pr-1">
+                      {draftSkills.map((skill, idx) =>
+                        editingSkillIdx === idx ? (
+                          <div
+                            key={idx}
+                            className="inline-flex items-center gap-1 bg-white border border-[#176B87] rounded-[6px] pl-2 pr-1 py-0.5"
+                          >
+                            <input
+                              type="text"
+                              autoFocus
+                              value={editingSkillText}
+                              onChange={(e) => setEditingSkillText(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  commitInlineSkillRename();
+                                } else if (e.key === 'Escape') {
+                                  setEditingSkillIdx(null);
+                                  setEditingSkillText('');
+                                }
+                              }}
+                              className="w-28 text-[12px] text-[#20313B] focus:outline-none bg-transparent"
+                            />
+                            <button
+                              type="button"
+                              onClick={commitInlineSkillRename}
+                              className="p-0.5 rounded text-[#25836D] hover:bg-[#E8F4F0]"
+                              title="Apply rename"
+                              aria-label="Apply skill rename"
+                            >
+                              <Check className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingSkillIdx(null);
+                                setEditingSkillText('');
+                              }}
+                              className="p-0.5 rounded text-[#657780] hover:bg-[#F7F9FA]"
+                              title="Cancel rename"
+                              aria-label="Cancel skill rename"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <span
+                            key={idx}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] text-[12px] bg-[#F7F9FA] text-[#20313B] border border-[#DCE5E9] hover:border-[#176B87]/50 transition-colors"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => startInlineSkillRename(idx)}
+                              className="hover:text-[#176B87] text-left leading-none"
+                              title="Click to edit skill"
+                            >
+                              {skill}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveDraftSkill(idx)}
+                              className="text-[#91A0A8] hover:text-[#C45D5D] p-0.5 -mr-1 rounded transition-colors"
+                              title={`Remove ${skill}`}
+                              aria-label={`Remove ${skill}`}
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        )
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#DCE5E9]">
+                    <span className="text-[11px] text-[#657780]">
+                      Updates job match scores automatically
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleSaveSkills}
+                      disabled={savingSkills}
+                      className="rc-btn-primary h-8 px-3 text-[12px] flex-shrink-0"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>{savingSkills ? 'Saving...' : 'Save Skills'}</span>
+                    </button>
+                  </div>
+                </div>
+              ) : skillsList.length === 0 ? (
+                <div className="py-6 text-center text-[12px] text-[#657780] bg-[#F7F9FA] rounded-[8px] border border-dashed border-[#DCE5E9] p-4 space-y-2.5">
+                  <p>Upload your resume to extract skills like Python, DSA, Machine Learning, Docker, SQL, etc.</p>
+                  <button
+                    type="button"
+                    onClick={startEditingSkills}
+                    className="rc-btn-secondary h-8 px-3 text-[12px] mx-auto"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-[#176B87]" />
+                    <span>Add Skills Manually</span>
+                  </button>
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-1.5 max-h-72 overflow-y-auto rc-scroll pr-1">
