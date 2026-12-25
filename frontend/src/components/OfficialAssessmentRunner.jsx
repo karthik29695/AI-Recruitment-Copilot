@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Send,
   Lock,
+  Minimize2,
 } from 'lucide-react';
 import {
   listAvailableAssessmentsApi,
@@ -58,6 +59,7 @@ export default function OfficialAssessmentRunner({ preselectedJobId = null, onSu
   const [codeDraft, setCodeDraft] = useState('');
   const [codeDraftsByLang, setCodeDraftsByLang] = useState({});
   const [codeTestResult, setCodeTestResult] = useState(null);
+  const [editorMaximized, setEditorMaximized] = useState(false);
   const [savedIds, setSavedIds] = useState({});
 
   // Voice recording state (with Gemini verbatim STT refinement)
@@ -99,6 +101,7 @@ export default function OfficialAssessmentRunner({ preselectedJobId = null, onSu
 
   useEffect(() => {
     stopVoiceAll(false);
+    setEditorMaximized(false);
     setCodeTestResult(null);
     const q = attempt?.questions?.[currentIdx];
     if (!q) return;
@@ -117,6 +120,20 @@ export default function OfficialAssessmentRunner({ preselectedJobId = null, onSu
       setRecordedBlob(null);
     } else setWrittenText(existingResp?.answer_text || '');
   }, [attempt?.attempt_id, currentIdx]);
+
+  useEffect(() => {
+    if (!editorMaximized) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setEditorMaximized(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [editorMaximized]);
 
   async function loadAvailable() {
     setLoadingList(true);
@@ -464,6 +481,7 @@ export default function OfficialAssessmentRunner({ preselectedJobId = null, onSu
     const sm = SECTION_STYLE[q?.question_type] || SECTION_STYLE.conversational;
     const SIcon = sm.icon;
     const answeredCount = Object.keys(savedIds).length;
+    const isSplitMaximized = Boolean(q && q.question_type === 'coding' && editorMaximized);
 
     return (
       <div className="space-y-4">
@@ -525,26 +543,91 @@ export default function OfficialAssessmentRunner({ preselectedJobId = null, onSu
         )}
 
         {q && (
-          <div className="rc-panel p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#DCE5E9]">
+          <div
+            className={
+              isSplitMaximized
+                ? 'fixed inset-0 z-50 bg-[#F7F9FA] flex flex-col'
+                : 'rc-panel p-5 space-y-4'
+            }
+          >
+            <div
+              className={
+                isSplitMaximized
+                  ? 'flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 bg-white border-b border-[#DCE5E9] shrink-0'
+                  : 'flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#DCE5E9]'
+              }
+            >
               <div className="flex items-center gap-2 text-[11px]">
                 <span className={`px-2 py-0.5 rounded-[5px] border font-medium inline-flex items-center gap-1 ${sm.pill}`}>
                   <SIcon className="w-3.5 h-3.5" />
                   {sm.label}
                 </span>
+                <span className="text-[#657780]">Q{currentIdx + 1} / {attempt.questions.length}</span>
                 <span className="text-[#657780]">{q.difficulty_level}</span>
                 <span className="font-semibold text-[#20313B] tabular-nums">{q.points} pts</span>
               </div>
-              {q.question_type === 'voice' && (
-                <button type="button" onClick={() => speakPrompt(q.question_text)} className="rc-btn-secondary h-8 px-2.5 text-[11px]">
-                  <Volume2 className="w-3.5 h-3.5 text-[#176B87]" /> Speak Prompt
-                </button>
-              )}
+              <div className="flex items-center gap-2">
+                {q.question_type === 'voice' && (
+                  <button type="button" onClick={() => speakPrompt(q.question_text)} className="rc-btn-secondary h-8 px-2.5 text-[11px]">
+                    <Volume2 className="w-3.5 h-3.5 text-[#176B87]" /> Speak Prompt
+                  </button>
+                )}
+                {isSplitMaximized && (
+                  <button
+                    type="button"
+                    onClick={() => setEditorMaximized(false)}
+                    className="rc-btn-secondary h-8 px-2.5 text-[11px]"
+                    title="Restore view (Esc)"
+                  >
+                    <Minimize2 className="w-3.5 h-3.5" />
+                    <span>Exit Fullscreen</span>
+                  </button>
+                )}
+              </div>
             </div>
 
-            <p className="text-[15px] font-medium text-[#20313B] leading-relaxed whitespace-pre-wrap">
-              {q.question_text}
-            </p>
+            <div
+              className={
+                isSplitMaximized
+                  ? 'flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden'
+                  : 'space-y-4'
+              }
+            >
+              <div
+                className={
+                  isSplitMaximized
+                    ? 'lg:col-span-4 xl:col-span-5 h-full overflow-y-auto bg-white border-b lg:border-b-0 lg:border-r border-[#DCE5E9] p-5 space-y-4'
+                    : 'space-y-2'
+                }
+              >
+                {isSplitMaximized && (
+                  <div className="text-[11px] uppercase tracking-wider font-semibold text-[#657780]">
+                    Problem Statement
+                  </div>
+                )}
+                <p className="text-[15px] font-medium text-[#20313B] leading-relaxed whitespace-pre-wrap">
+                  {q.question_text}
+                </p>
+                {q.question_type === 'coding' && q.sample_cases?.length > 0 && (
+                  <div className={isSplitMaximized ? 'space-y-2 pt-1' : 'grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1'}>
+                    {q.sample_cases.map((sc, sIdx) => (
+                      <div key={sIdx} className="p-2.5 rounded-[8px] bg-[#F7F9FA] border border-[#DCE5E9] text-[11px] font-mono">
+                        <div className="text-[#657780]">Sample {sIdx + 1}:</div>
+                        <div className="text-[#20313B] break-all">Input: {JSON.stringify(sc.input_args)}</div>
+                        <div className="text-[#25836D] break-all">Expected: {JSON.stringify(sc.expected)}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div
+                className={
+                  isSplitMaximized
+                    ? 'lg:col-span-8 xl:col-span-7 h-full flex flex-col min-h-0 p-4 gap-3 bg-[#F7F9FA] overflow-hidden'
+                    : 'space-y-4'
+                }
+              >
 
             {/* MCQ */}
             {q.question_type === 'mcq' && (
@@ -623,7 +706,7 @@ export default function OfficialAssessmentRunner({ preselectedJobId = null, onSu
 
             {/* CODING */}
             {q.question_type === 'coding' && (
-              <div className="space-y-3">
+              <div className={isSplitMaximized ? 'flex-1 flex flex-col min-h-0 gap-2.5' : 'space-y-3'}>
                 <CodeEditor
                   value={codeDraft}
                   onChange={(val) => {
@@ -634,10 +717,17 @@ export default function OfficialAssessmentRunner({ preselectedJobId = null, onSu
                   onLanguageChange={handleCodeLangChange}
                   onReset={handleResetCode}
                   onRun={handleRunSampleTests}
+                  isMaximized={isSplitMaximized}
+                  onToggleMaximize={() => setEditorMaximized((v) => !v)}
+                  fillHeight={isSplitMaximized}
                   height="320px"
                 />
                 {codeTestResult && (
-                  <div className="p-3 rounded-[8px] bg-[#F7F9FA] border border-[#DCE5E9] text-[12px] space-y-2">
+                  <div
+                    className={`p-3 rounded-[8px] bg-white border border-[#DCE5E9] text-[12px] space-y-2 ${
+                      isSplitMaximized ? 'max-h-[32%] overflow-y-auto shrink-0' : ''
+                    }`}
+                  >
                     <div className="font-semibold text-[#20313B] flex items-center justify-between gap-2">
                       <span className="flex items-center gap-1.5">
                         <Terminal className="w-4 h-4 text-[#176B87]" />
@@ -696,7 +786,11 @@ export default function OfficialAssessmentRunner({ preselectedJobId = null, onSu
               />
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#DCE5E9]">
+            <div
+              className={`flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#DCE5E9] ${
+                isSplitMaximized ? 'shrink-0' : ''
+              }`}
+            >
               {q.question_type === 'coding' ? (
                 <button type="button" onClick={handleRunSampleTests} disabled={busy} className="rc-btn-secondary h-9 px-3 text-[12px]">
                   <Play className="w-3.5 h-3.5 text-[#25836D]" /> Run Sample Tests
@@ -709,6 +803,8 @@ export default function OfficialAssessmentRunner({ preselectedJobId = null, onSu
                 <Send className="w-3.5 h-3.5" />
                 <span>{busy ? 'Saving...' : 'Save & Continue'}</span>
               </button>
+            </div>
+              </div>
             </div>
           </div>
         )}

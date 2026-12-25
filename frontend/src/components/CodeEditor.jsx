@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { python } from '@codemirror/lang-python';
 import { cpp } from '@codemirror/lang-cpp';
@@ -8,7 +8,7 @@ import { tags } from '@lezer/highlight';
 import { EditorState, Prec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { indentWithTab } from '@codemirror/commands';
-import { Check, Copy, Play, RotateCcw } from 'lucide-react';
+import { Check, ChevronDown, Copy, Maximize2, Minimize2, Play, RotateCcw } from 'lucide-react';
 
 export const EDITOR_LANGUAGES = [
   { id: 'python', label: 'Python 3', shortLabel: 'Python', filename: 'solution.py', ext: 'PY' },
@@ -166,9 +166,10 @@ function getLanguageExtension(lang) {
 /**
  * VS Code-styled multi-language CodeMirror 6 editor with:
  * - Parser-accurate syntax coloring (Python, C, C++, Java)
+ * - Compact language dropdown switcher + active filename chip
  * - Smart auto-indentation (Python `:` / C-family `{}`), bracket matching, auto-close, folding
  * - Ctrl/Cmd+F search, Tab/Shift+Tab indent/dedent, Ctrl/Cmd+Enter run shortcut
- * - File-tab language switcher, Copy, Reset, and live Ln/Col status bar
+ * - Copy, Reset, Maximize/Restore toggle, and live Ln/Col status bar
  */
 export default function CodeEditor({
   value = '',
@@ -179,12 +180,16 @@ export default function CodeEditor({
   showLanguageTabs = true,
   onReset = null,
   onRun = null,
+  isMaximized = false,
+  onToggleMaximize = null,
+  fillHeight = false,
   height = '320px',
   readOnly = false,
   placeholder = '',
 }) {
   const [cursor, setCursor] = useState({ line: 1, col: 1 });
   const [copied, setCopied] = useState(false);
+  const langSelectId = useId();
 
   const visibleLanguages = useMemo(
     () => EDITOR_LANGUAGES.filter((l) => allowedLanguages.includes(l.id)),
@@ -202,6 +207,9 @@ export default function CodeEditor({
       keymap.of([indentWithTab]),
       EditorView.lineWrapping,
     ];
+    if (fillHeight) {
+      exts.push(EditorView.theme({ '&': { height: '100%' } }));
+    }
     if (onRun && !readOnly) {
       exts.push(
         Prec.highest(
@@ -218,7 +226,7 @@ export default function CodeEditor({
       );
     }
     return exts;
-  }, [language, onRun, readOnly]);
+  }, [language, onRun, readOnly, fillHeight]);
 
   function handleCopy() {
     if (!navigator?.clipboard) return;
@@ -240,52 +248,47 @@ export default function CodeEditor({
   }
 
   return (
-    <div className="rounded-[10px] overflow-hidden border border-[#253742] bg-[#142028] shadow-sm">
-      {/* Top IDE File-Tab Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0E181E] border-b border-[#253742] px-2 min-h-[38px]">
-        <div className="flex items-center overflow-x-auto">
-          {showLanguageTabs && onLanguageChange ? (
-            visibleLanguages.map((lang) => {
-              const active = lang.id === language;
-              return (
-                <button
-                  key={lang.id}
-                  type="button"
-                  onClick={() => onLanguageChange(lang.id)}
-                  className={`relative px-3 h-[38px] text-[12px] font-mono inline-flex items-center gap-1.5 border-r border-[#253742] transition-colors whitespace-nowrap ${
-                    active
-                      ? 'bg-[#142028] text-[#EAF1F4] font-medium'
-                      : 'bg-[#0E181E] text-[#7F98A6] hover:text-[#EAF1F4] hover:bg-[#142028]/60'
-                  }`}
-                >
-                  {active && (
-                    <span className="absolute inset-x-0 top-0 h-[2px] bg-[#FFAB80]" aria-hidden="true" />
-                  )}
-                  <span
-                    className={`text-[9px] font-sans font-semibold px-1 py-0.5 rounded-[3px] tracking-wide ${
-                      active
-                        ? 'bg-[#176B87]/40 text-[#9CDCFE]'
-                        : 'bg-[#1C2F3B] text-[#7F98A6]'
-                    }`}
-                  >
-                    {lang.ext}
-                  </span>
-                  <span>{lang.filename}</span>
-                </button>
-              );
-            })
-          ) : (
-            <div className="px-2.5 h-[38px] text-[12px] font-mono inline-flex items-center gap-1.5 text-[#EAF1F4]">
-              <span className="text-[9px] font-sans font-semibold px-1 py-0.5 rounded-[3px] bg-[#176B87]/40 text-[#9CDCFE]">
-                {currentMeta.ext}
-              </span>
-              <span>{currentMeta.filename}</span>
+    <div
+      className={`rounded-[10px] overflow-hidden border border-[#253742] bg-[#142028] shadow-sm flex flex-col ${
+        fillHeight ? 'flex-1 h-full min-h-0' : ''
+      }`}
+    >
+      {/* Top IDE Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0E181E] border-b border-[#253742] px-2.5 min-h-[40px] shrink-0">
+        <div className="flex items-center gap-2.5 py-1">
+          <div className="inline-flex items-center gap-1.5 text-[12px] font-mono text-[#EAF1F4]">
+            <span className="text-[9px] font-sans font-semibold px-1.5 py-0.5 rounded-[3px] bg-[#176B87]/45 text-[#9CDCFE] tracking-wide">
+              {currentMeta.ext}
+            </span>
+            <span>{currentMeta.filename}</span>
+          </div>
+
+          {showLanguageTabs && onLanguageChange && (
+            <div className="relative flex items-center border-l border-[#253742] pl-2.5">
+              <label htmlFor={langSelectId} className="sr-only">
+                Programming language
+              </label>
+              <select
+                id={langSelectId}
+                value={language}
+                onChange={(e) => onLanguageChange(e.target.value)}
+                disabled={readOnly}
+                className="appearance-none h-7 pl-2.5 pr-7 rounded-[5px] bg-[#142028] hover:bg-[#1C2F3B] border border-[#2D424F] focus:border-[#FFAB80] focus:outline-none text-[11px] font-medium text-[#EAF1F4] cursor-pointer transition-colors"
+                title="Switch programming language"
+              >
+                {visibleLanguages.map((lang) => (
+                  <option key={lang.id} value={lang.id} className="bg-[#0E181E] text-[#EAF1F4]">
+                    {lang.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-[#7F98A6] pointer-events-none absolute right-2" />
             </div>
           )}
         </div>
 
         {/* Right Toolbar Actions */}
-        <div className="flex items-center gap-1 pr-1 py-1">
+        <div className="flex items-center gap-1 py-1">
           <button
             type="button"
             onClick={handleCopy}
@@ -308,6 +311,22 @@ export default function CodeEditor({
             </button>
           )}
 
+          {onToggleMaximize && (
+            <button
+              type="button"
+              onClick={onToggleMaximize}
+              className={`h-7 px-2 rounded-[5px] text-[11px] inline-flex items-center gap-1 transition-colors ${
+                isMaximized
+                  ? 'bg-[#1C2F3B] text-[#FFAB80] hover:bg-[#243B49]'
+                  : 'text-[#9BB2BE] hover:text-[#EAF1F4] hover:bg-[#1C2F3B]'
+              }`}
+              title={isMaximized ? 'Exit fullscreen (Esc)' : 'Maximize editor with question'}
+            >
+              {isMaximized ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{isMaximized ? 'Restore' : 'Maximize'}</span>
+            </button>
+          )}
+
           {onRun && !readOnly && (
             <button
               type="button"
@@ -323,48 +342,52 @@ export default function CodeEditor({
       </div>
 
       {/* CodeMirror 6 Editing Canvas */}
-      <CodeMirror
-        value={value}
-        height={height}
-        theme="none"
-        readOnly={readOnly}
-        editable={!readOnly}
-        placeholder={placeholder}
-        extensions={extensions}
-        onChange={(val) => {
-          if (onChange) onChange(val);
-        }}
-        onUpdate={handleUpdate}
-        basicSetup={{
-          lineNumbers: true,
-          highlightActiveLineGutter: true,
-          highlightSpecialChars: true,
-          history: true,
-          foldGutter: true,
-          drawSelection: true,
-          dropCursor: true,
-          allowMultipleSelections: true,
-          indentOnInput: true,
-          syntaxHighlighting: false,
-          bracketMatching: true,
-          closeBrackets: true,
-          autocompletion: true,
-          rectangularSelection: true,
-          crosshairCursor: false,
-          highlightActiveLine: true,
-          highlightSelectionMatches: true,
-          closeBracketsKeymap: true,
-          defaultKeymap: true,
-          searchKeymap: true,
-          historyKeymap: true,
-          foldKeymap: true,
-          completionKeymap: true,
-          tabSize: 4,
-        }}
-      />
+      <div className={fillHeight ? 'flex-1 min-h-0 overflow-hidden' : ''}>
+        <CodeMirror
+          value={value}
+          height={fillHeight ? '100%' : height}
+          style={fillHeight ? { height: '100%' } : undefined}
+          className={fillHeight ? 'h-full' : ''}
+          theme="none"
+          readOnly={readOnly}
+          editable={!readOnly}
+          placeholder={placeholder}
+          extensions={extensions}
+          onChange={(val) => {
+            if (onChange) onChange(val);
+          }}
+          onUpdate={handleUpdate}
+          basicSetup={{
+            lineNumbers: true,
+            highlightActiveLineGutter: true,
+            highlightSpecialChars: true,
+            history: true,
+            foldGutter: true,
+            drawSelection: true,
+            dropCursor: true,
+            allowMultipleSelections: true,
+            indentOnInput: true,
+            syntaxHighlighting: false,
+            bracketMatching: true,
+            closeBrackets: true,
+            autocompletion: true,
+            rectangularSelection: true,
+            crosshairCursor: false,
+            highlightActiveLine: true,
+            highlightSelectionMatches: true,
+            closeBracketsKeymap: true,
+            defaultKeymap: true,
+            searchKeymap: true,
+            historyKeymap: true,
+            foldKeymap: true,
+            completionKeymap: true,
+            tabSize: 4,
+          }}
+        />
+      </div>
 
       {/* Bottom IDE Status Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 h-[26px] bg-[#0E181E] border-t border-[#253742] text-[11px] text-[#7F98A6] font-mono">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 h-[26px] bg-[#0E181E] border-t border-[#253742] text-[11px] text-[#7F98A6] font-mono shrink-0">
         <div className="flex items-center gap-3">
           <span className="text-[#9CDCFE]">{currentMeta.label}</span>
           <span>Ln {cursor.line}, Col {cursor.col}</span>
@@ -373,6 +396,7 @@ export default function CodeEditor({
         </div>
         <div className="flex items-center gap-3">
           <span className="hidden md:inline">Ctrl+F Find</span>
+          {isMaximized && <span className="hidden sm:inline text-[#9BB2BE]">Esc Restore</span>}
           {onRun && !readOnly && (
             <span className="text-[#FFAB80]">Ctrl+Enter Run</span>
           )}

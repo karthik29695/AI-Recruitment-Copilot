@@ -14,6 +14,8 @@ import {
   ListChecks,
   Code2,
   Terminal,
+  ArrowLeft,
+  Minimize2,
 } from 'lucide-react';
 import {
   startInterviewSessionApi,
@@ -82,6 +84,7 @@ export default function InterviewSimulatorPanel({
   const [codeDraft, setCodeDraft] = useState('');
   const [codeDraftsByLang, setCodeDraftsByLang] = useState({});
   const [codeTestResult, setCodeTestResult] = useState(null);
+  const [editorMaximized, setEditorMaximized] = useState(false);
   const [runningTests, setRunningTests] = useState(false);
   const [lastEvaluation, setLastEvaluation] = useState(null);
 
@@ -132,6 +135,7 @@ export default function InterviewSimulatorPanel({
   // Sync starter code / draft when switching active turn
   useEffect(() => {
     stt.reset();
+    setEditorMaximized(false);
     const turn = activeSession?.turns?.[currentTurnIdx];
     if (!turn) return;
     setCodeTestResult(turn.execution_result || null);
@@ -147,6 +151,21 @@ export default function InterviewSimulatorPanel({
       setAnswerText(turn.candidate_answer || '');
     }
   }, [activeSession?.report?.session_id, currentTurnIdx]);
+
+  // Allow Esc to exit maximized coding editor and lock background scroll while maximized
+  useEffect(() => {
+    if (!editorMaximized) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setEditorMaximized(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [editorMaximized]);
 
   async function loadSessions() {
     try {
@@ -358,6 +377,17 @@ export default function InterviewSimulatorPanel({
   const isCompleted = activeSession?.report?.status === 'completed';
   const currentTurn = activeSession?.turns?.[currentTurnIdx] || null;
   const activeTurnType = currentTurn?.question_type || 'conversational';
+  const isTurnEvaluated = Boolean(lastEvaluation && currentTurn && lastEvaluation.turn_id === currentTurn.turn_id);
+  const isSplitMaximized = Boolean(
+    activeSession && !isCompleted && currentTurn && activeTurnType === 'coding' && !isTurnEvaluated && editorMaximized
+  );
+
+  function handleExitToSetup() {
+    setEditorMaximized(false);
+    setActiveSession(null);
+    setLastEvaluation(null);
+    setCodeTestResult(null);
+  }
 
   return (
     <div className="space-y-6">
@@ -368,149 +398,173 @@ export default function InterviewSimulatorPanel({
         </div>
       )}
 
-      {/* Setup / Launch New Simulation */}
-      <form onSubmit={handleStartSimulation} className="space-y-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[18px] font-semibold text-[#20313B]">Interview Practice</h2>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-[6px] bg-[#EAF1F4] text-[#657780] border border-[#DCE5E9] text-[11px] font-medium">
-                Private · Visible only to you
-              </span>
+      {/* Setup / Launch New Simulation (hidden while a mock assessment is active or its report is open) */}
+      {!activeSession ? (
+        <form onSubmit={handleStartSimulation} className="space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-[18px] font-semibold text-[#20313B]">Interview Practice</h2>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-[6px] bg-[#EAF1F4] text-[#657780] border border-[#DCE5E9] text-[11px] font-medium">
+                  Private · Visible only to you
+                </span>
+              </div>
+              <p className="text-[13px] text-[#657780]">
+                Prepare for technical interviews through personalized simulations. Practice freely before taking official assessments.
+              </p>
             </div>
-            <p className="text-[13px] text-[#657780]">
-              Prepare for technical interviews through personalized simulations. Practice freely before taking official assessments.
-            </p>
           </div>
-          {activeSession && (
+
+          <div className="rc-panel overflow-hidden">
+            {/* Compact 3-Mode Selector */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#DCE5E9] border-b border-[#DCE5E9]">
+              {INTERVIEW_MODES.map((m) => {
+                const Icon = m.icon;
+                const selected = interviewMode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setInterviewMode(m.id)}
+                    className={`px-5 py-3.5 text-left transition-colors relative ${
+                      selected
+                        ? 'bg-[#EAF1F4]/70'
+                        : 'bg-white hover:bg-[#F7F9FA]'
+                    }`}
+                  >
+                    {selected && (
+                      <span className="absolute inset-x-0 top-0 h-[2px] bg-[#176B87]" aria-hidden="true" />
+                    )}
+                    <div className="flex items-center gap-2">
+                      <Icon className={`w-4 h-4 ${selected ? 'text-[#176B87]' : 'text-[#657780]'}`} />
+                      <span className={`font-semibold text-[13px] ${selected ? 'text-[#176B87]' : 'text-[#20313B]'}`}>
+                        {m.label}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#657780] mt-1 leading-snug pl-6">{m.desc}</p>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Configuration Area */}
+            <div className="p-5 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-[12px]">
+                <div className="md:col-span-2">
+                  <label className="rc-label">Target Role Requisition</label>
+                  <select
+                    value={selectedJobId}
+                    onChange={(e) => setSelectedJobId(e.target.value)}
+                    className="rc-input"
+                    required
+                  >
+                    <option value="">Select job role...</option>
+                    {jobOptions.map((j) => (
+                      <option key={j.job_id} value={String(j.job_id)}>
+                        {j.job_title} {j.department ? `(${j.department})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="rc-label">Difficulty Tier</label>
+                  <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="rc-input">
+                    <option value="Mixed">Mixed (Progressive)</option>
+                    <option value="Basic">Basic (Foundational)</option>
+                    <option value="Intermediate">Intermediate (Applied)</option>
+                    <option value="Advanced">Advanced (System Design)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="rc-label">
+                    {interviewMode === 'coding' ? 'Challenges' : 'Questions'}
+                  </label>
+                  <select
+                    value={numQuestions}
+                    onChange={(e) => setNumQuestions(Number(e.target.value))}
+                    className="rc-input"
+                  >
+                    {interviewMode === 'coding' ? (
+                      <>
+                        <option value={1}>1 Coding Problem</option>
+                        <option value={2}>2 Coding Problems</option>
+                        <option value={3}>3 Coding Problems</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value={3}>3 Questions (Quick)</option>
+                        <option value={4}>4 Questions (Standard)</option>
+                        <option value={5}>5 Questions (Comprehensive)</option>
+                      </>
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                {interviewMode !== 'coding' ? (
+                  <label className="flex items-center gap-2 text-[12px] text-[#657780] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={useAiQuestions}
+                      onChange={(e) => setUseAiQuestions(e.target.checked)}
+                      className="rounded border-[#C4D2D8] accent-[#176B87]"
+                    />
+                    <span>Use AI Question Generator (automatically falls back offline)</span>
+                  </label>
+                ) : (
+                  <span className="text-[12px] text-[#657780]">
+                    Sandboxed C, C++, Java &amp; Python 3 execution · Automated visible + hidden test grading
+                  </span>
+                )}
+
+                <button type="submit" disabled={starting || !selectedJobId} className="rc-btn-primary">
+                  <Play className="w-4 h-4" />
+                  <span>{starting ? 'Preparing Session...' : 'Start Simulation'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </form>
+      ) : (
+        /* Compact Focused Session Header Bar */
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <button
               type="button"
-              onClick={() => {
-                setActiveSession(null);
-                setLastEvaluation(null);
-                setCodeTestResult(null);
-              }}
-              className="rc-btn-secondary h-8 px-3 text-[12px]"
+              onClick={handleExitToSetup}
+              className="rc-btn-secondary h-8 px-2.5 text-[12px]"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>{isCompleted ? 'Back to Setup' : 'Exit Practice'}</span>
+            </button>
+            <div className="flex flex-wrap items-center gap-2 min-w-0 pl-1">
+              <h2 className="text-[16px] font-semibold text-[#20313B] truncate">
+                {activeSession.report.job_title}
+              </h2>
+              <span className="inline-flex items-center px-2 py-0.5 rounded-[6px] bg-[#EAF1F4] text-[#657780] border border-[#DCE5E9] text-[11px] font-medium">
+                {isCompleted ? 'Practice Report' : 'Active Practice'} · {activeSession.report.difficulty}
+              </span>
+              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-[6px] bg-[#F7F9FA] text-[#91A0A8] border border-[#DCE5E9] text-[11px]">
+                Private
+              </span>
+            </div>
+          </div>
+
+          {isCompleted && (
+            <button
+              type="button"
+              onClick={handleExitToSetup}
+              className="rc-btn-primary h-8 px-3 text-[12px]"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>New Setup</span>
+              <span>New Practice</span>
             </button>
           )}
         </div>
-
-        <div className="rc-panel overflow-hidden">
-          {/* Compact 3-Mode Selector */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#DCE5E9] border-b border-[#DCE5E9]">
-            {INTERVIEW_MODES.map((m) => {
-              const Icon = m.icon;
-              const selected = interviewMode === m.id;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setInterviewMode(m.id)}
-                  className={`px-5 py-3.5 text-left transition-colors relative ${
-                    selected
-                      ? 'bg-[#EAF1F4]/70'
-                      : 'bg-white hover:bg-[#F7F9FA]'
-                  }`}
-                >
-                  {selected && (
-                    <span className="absolute inset-x-0 top-0 h-[2px] bg-[#176B87]" aria-hidden="true" />
-                  )}
-                  <div className="flex items-center gap-2">
-                    <Icon className={`w-4 h-4 ${selected ? 'text-[#176B87]' : 'text-[#657780]'}`} />
-                    <span className={`font-semibold text-[13px] ${selected ? 'text-[#176B87]' : 'text-[#20313B]'}`}>
-                      {m.label}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-[#657780] mt-1 leading-snug pl-6">{m.desc}</p>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Configuration Area */}
-          <div className="p-5 space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-[12px]">
-              <div className="md:col-span-2">
-                <label className="rc-label">Target Role Requisition</label>
-                <select
-                  value={selectedJobId}
-                  onChange={(e) => setSelectedJobId(e.target.value)}
-                  className="rc-input"
-                  required
-                >
-                  <option value="">Select job role...</option>
-                  {jobOptions.map((j) => (
-                    <option key={j.job_id} value={String(j.job_id)}>
-                      {j.job_title} {j.department ? `(${j.department})` : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="rc-label">Difficulty Tier</label>
-                <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="rc-input">
-                  <option value="Mixed">Mixed (Progressive)</option>
-                  <option value="Basic">Basic (Foundational)</option>
-                  <option value="Intermediate">Intermediate (Applied)</option>
-                  <option value="Advanced">Advanced (System Design)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="rc-label">
-                  {interviewMode === 'coding' ? 'Challenges' : 'Questions'}
-                </label>
-                <select
-                  value={numQuestions}
-                  onChange={(e) => setNumQuestions(Number(e.target.value))}
-                  className="rc-input"
-                >
-                  {interviewMode === 'coding' ? (
-                    <>
-                      <option value={1}>1 Coding Problem</option>
-                      <option value={2}>2 Coding Problems</option>
-                      <option value={3}>3 Coding Problems</option>
-                    </>
-                  ) : (
-                    <>
-                      <option value={3}>3 Questions (Quick)</option>
-                      <option value={4}>4 Questions (Standard)</option>
-                      <option value={5}>5 Questions (Comprehensive)</option>
-                    </>
-                  )}
-                </select>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              {interviewMode !== 'coding' ? (
-                <label className="flex items-center gap-2 text-[12px] text-[#657780] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={useAiQuestions}
-                    onChange={(e) => setUseAiQuestions(e.target.checked)}
-                    className="rounded border-[#C4D2D8] accent-[#176B87]"
-                  />
-                  <span>Use AI Question Generator (automatically falls back offline)</span>
-                </label>
-              ) : (
-                <span className="text-[12px] text-[#657780]">
-                  Sandboxed C, C++, Java &amp; Python 3 execution · Automated visible + hidden test grading
-                </span>
-              )}
-
-              <button type="submit" disabled={starting || !selectedJobId} className="rc-btn-primary">
-                <Play className="w-4 h-4" />
-                <span>{starting ? 'Preparing Session...' : 'Start Simulation'}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </form>
+      )}
 
       {/* Active Simulator Runner OR Completed Report */}
       {activeSession && (
@@ -519,8 +573,20 @@ export default function InterviewSimulatorPanel({
             <InterviewReportCard report={activeSession.report} turns={activeSession.turns} />
           ) : (
             currentTurn && (
-              <div className="rc-panel p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#DCE5E9]">
+              <div
+                className={
+                  isSplitMaximized
+                    ? 'fixed inset-0 z-50 bg-[#F7F9FA] flex flex-col'
+                    : 'rc-panel p-6 space-y-4'
+                }
+              >
+                <div
+                  className={
+                    isSplitMaximized
+                      ? 'flex flex-wrap items-center justify-between gap-3 px-5 py-2.5 bg-white border-b border-[#DCE5E9] shrink-0'
+                      : 'flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#DCE5E9]'
+                  }
+                >
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="px-2.5 py-1 rounded-[6px] bg-[#20313B] text-white text-[11px] font-medium tabular-nums">
                       {activeTurnType === 'coding' ? 'Challenge' : 'Question'} {currentTurnIdx + 1} / {activeSession.turns.length}
@@ -533,7 +599,7 @@ export default function InterviewSimulatorPanel({
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2.5">
                     <span className="text-[11px] text-[#657780] inline-flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5" />
                       {currentTurn.response_time}
@@ -548,44 +614,74 @@ export default function InterviewSimulatorPanel({
                         {completing ? 'Compiling...' : 'Finish & Generate Report'}
                       </button>
                     )}
+                    {isSplitMaximized && (
+                      <button
+                        type="button"
+                        onClick={() => setEditorMaximized(false)}
+                        className="rc-btn-secondary h-8 px-2.5 text-[11px]"
+                        title="Restore view (Esc)"
+                      >
+                        <Minimize2 className="w-3.5 h-3.5" />
+                        <span>Exit Fullscreen</span>
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                {/* Question Statement */}
-                <div className="p-4 rounded-[10px] bg-[#F7F9FA] border border-[#DCE5E9] space-y-2.5">
-                  <p className="text-[14px] font-medium text-[#20313B] leading-relaxed whitespace-pre-line">
-                    {currentTurn.question_text}
-                  </p>
+                {/* Body: normal stacked layout OR full-screen split pane (Question left | Editor right) */}
+                <div
+                  className={
+                    isSplitMaximized
+                      ? 'flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden'
+                      : 'space-y-4'
+                  }
+                >
+                  {/* Question Statement */}
+                  <div
+                    className={
+                      isSplitMaximized
+                        ? 'lg:col-span-4 xl:col-span-5 h-full overflow-y-auto bg-white border-b lg:border-b-0 lg:border-r border-[#DCE5E9] p-5 space-y-4'
+                        : 'p-4 rounded-[10px] bg-[#F7F9FA] border border-[#DCE5E9] space-y-2.5'
+                    }
+                  >
+                    {isSplitMaximized && (
+                      <div className="text-[11px] uppercase tracking-wider font-semibold text-[#657780]">
+                        Problem Statement
+                      </div>
+                    )}
+                    <p className="text-[14px] font-medium text-[#20313B] leading-relaxed whitespace-pre-line">
+                      {currentTurn.question_text}
+                    </p>
 
-                  {activeTurnType === 'coding' && currentTurn.sample_cases?.length > 0 && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                      {currentTurn.sample_cases.map((sc, sIdx) => (
-                        <div key={sIdx} className="p-2.5 rounded-[8px] bg-white border border-[#DCE5E9] text-[11px] font-mono">
-                          <div className="text-[#657780]">Sample {sIdx + 1}:</div>
-                          <div className="text-[#20313B]">Input: {JSON.stringify(sc.input_args)}</div>
-                          <div className="text-[#25836D]">Expected: {JSON.stringify(sc.expected)}</div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                    {activeTurnType === 'coding' && currentTurn.sample_cases?.length > 0 && (
+                      <div className={isSplitMaximized ? 'space-y-2 pt-1' : 'grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1'}>
+                        {currentTurn.sample_cases.map((sc, sIdx) => (
+                          <div key={sIdx} className="p-2.5 rounded-[8px] bg-[#F7F9FA] border border-[#DCE5E9] text-[11px] font-mono">
+                            <div className="text-[#657780]">Sample {sIdx + 1}:</div>
+                            <div className="text-[#20313B] break-all">Input: {JSON.stringify(sc.input_args)}</div>
+                            <div className="text-[#25836D] break-all">Expected: {JSON.stringify(sc.expected)}</div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
 
-                  {currentTurn.expected_topics?.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                      <span className="text-[11px] text-[#657780]">Key areas:</span>
-                      {currentTurn.expected_topics.map((topic, tIdx) => (
-                        <span
-                          key={tIdx}
-                          className="rc-tag bg-white"
-                        >
-                          {topic}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                    {currentTurn.expected_topics?.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                        <span className="text-[11px] text-[#657780]">Key areas:</span>
+                        {currentTurn.expected_topics.map((topic, tIdx) => (
+                          <span
+                            key={tIdx}
+                            className="rc-tag bg-white"
+                          >
+                            {topic}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
 
-                {/* Evaluation Banner if Current Turn Evaluated */}
-                {lastEvaluation && lastEvaluation.turn_id === currentTurn.turn_id ? (
+                  {/* Evaluation Banner if Current Turn Evaluated */}
+                  {isTurnEvaluated ? (
                   <div className="p-4 rounded-[10px] bg-[#E8F4F0]/60 border border-[#CBE4DC] space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-[13px] font-semibold text-[#25836D]">
@@ -630,7 +726,14 @@ export default function InterviewSimulatorPanel({
                     </div>
                   </div>
                 ) : (
-                  <form onSubmit={handleSubmitAnswer} className="space-y-3">
+                  <form
+                    onSubmit={handleSubmitAnswer}
+                    className={
+                      isSplitMaximized
+                        ? 'lg:col-span-8 xl:col-span-7 h-full flex flex-col min-h-0 p-4 gap-3 bg-[#F7F9FA] overflow-hidden'
+                        : 'space-y-3'
+                    }
+                  >
                     {/* MODE B: MCQ OPTIONS */}
                     {activeTurnType === 'mcq' && (
                       <div className="space-y-2">
@@ -668,16 +771,18 @@ export default function InterviewSimulatorPanel({
 
                     {/* MODE C: MULTI-LANGUAGE CODEMIRROR 6 LIVE CODE EDITOR */}
                     {activeTurnType === 'coding' && (
-                      <div className="space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <label className="text-[12px] font-semibold text-[#20313B] flex items-center gap-1.5">
-                            <Code2 className="w-4 h-4 text-[#176B87]" />
-                            <span>Live Code Editor</span>
-                          </label>
-                          <span className="text-[11px] text-[#657780]">
-                            Switch tabs to code in Python, C, C++, or Java — drafts are saved per language
-                          </span>
-                        </div>
+                      <div className={isSplitMaximized ? 'flex-1 flex flex-col min-h-0 gap-2.5' : 'space-y-3'}>
+                        {!isSplitMaximized && (
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <label className="text-[12px] font-semibold text-[#20313B] flex items-center gap-1.5">
+                              <Code2 className="w-4 h-4 text-[#176B87]" />
+                              <span>Live Code Editor</span>
+                            </label>
+                            <span className="text-[11px] text-[#657780]">
+                              Choose Python, C, C++, or Java from the dropdown — drafts are saved per language
+                            </span>
+                          </div>
+                        )}
 
                         <CodeEditor
                           value={codeDraft}
@@ -689,11 +794,18 @@ export default function InterviewSimulatorPanel({
                           onLanguageChange={handleCodeLangChange}
                           onReset={handleResetCode}
                           onRun={handleRunSampleTests}
+                          isMaximized={isSplitMaximized}
+                          onToggleMaximize={() => setEditorMaximized((v) => !v)}
+                          fillHeight={isSplitMaximized}
                           height="340px"
                         />
 
                         {codeTestResult && (
-                          <div className="p-3.5 rounded-[10px] bg-[#F7F9FA] border border-[#DCE5E9] space-y-2 text-[12px]">
+                          <div
+                            className={`p-3.5 rounded-[10px] bg-white border border-[#DCE5E9] space-y-2 text-[12px] ${
+                              isSplitMaximized ? 'max-h-[32%] overflow-y-auto shrink-0' : ''
+                            }`}
+                          >
                             <div className="flex items-center justify-between font-semibold">
                               <span className="flex items-center gap-1.5 text-[#20313B]">
                                 <Terminal className="w-4 h-4 text-[#176B87]" />
@@ -806,7 +918,11 @@ export default function InterviewSimulatorPanel({
                     )}
 
                     {/* Navigation Pills & Submit Buttons */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#DCE5E9]">
+                    <div
+                      className={`flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#DCE5E9] ${
+                        isSplitMaximized ? 'shrink-0' : ''
+                      }`}
+                    >
                       <div className="flex items-center gap-1.5">
                         {activeSession.turns.map((t, idx) => (
                           <button
@@ -867,14 +983,15 @@ export default function InterviewSimulatorPanel({
                     </div>
                   </form>
                 )}
+                </div>
               </div>
             )
           )}
         </div>
       )}
 
-      {/* Past Interview Reports & Sessions History */}
-      {sessions.length > 0 && (
+      {/* Past Interview Reports & Sessions History (hidden during active mock to keep focus) */}
+      {sessions.length > 0 && (!activeSession || isCompleted) && (
         <div className="rc-panel overflow-hidden">
           <div className="px-5 py-3.5 border-b border-[#DCE5E9] flex items-center gap-2">
             <Award className="w-4 h-4 text-[#176B87]" />
