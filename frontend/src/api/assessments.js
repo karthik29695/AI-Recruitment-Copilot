@@ -69,10 +69,10 @@ export async function getOfficialAttemptApi(attemptId) {
   return apiRequest(`/assessments/attempts/${attemptId}`);
 }
 
-export async function runOfficialCodeSamplesApi(attemptId, questionId, code) {
+export async function runOfficialCodeSamplesApi(attemptId, questionId, code, language = 'python') {
   return apiRequest(`/assessments/attempts/${attemptId}/questions/${questionId}/run-code`, {
     method: 'POST',
-    body: JSON.stringify({ code }),
+    body: JSON.stringify({ code, language }),
   });
 }
 

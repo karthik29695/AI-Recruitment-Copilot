@@ -32,18 +32,19 @@ from app.schemas.recruitment import (
     RunCodeOut,
 )
 from app.services.ats_connector import update_ats_status_after_interview
+from app.services.code_runner import execute_coding_submission
 from app.services.interview_evaluator import (
     compile_interview_report,
     evaluate_candidate_answer,
     evaluate_coding_answer,
     evaluate_mcq_answer,
-    execute_python_coding_submission,
 )
 from app.services.matching_engine import parse_skills
 from app.services.question_engine import (
     generate_coding_challenges_for_role,
     generate_interview_questions_for_role,
     generate_mcq_questions_for_role,
+    get_starter_codes_for_challenge,
     normalize_difficulty,
 )
 
@@ -114,10 +115,19 @@ def _serialize_turn(turn: InterviewTurn) -> InterviewTurnOut:
     if isinstance(test_spec, dict) and isinstance(test_spec.get("test_cases"), list):
         sample_cases = test_spec["test_cases"][:2]
 
+    q_type = getattr(turn, "question_type", None) or "conversational"
+    starter_codes = {}
+    if q_type == "coding":
+        if isinstance(test_spec, dict) and isinstance(test_spec.get("starter_codes"), dict) and test_spec.get("starter_codes"):
+            starter_codes = test_spec["starter_codes"]
+        else:
+            fn_name = test_spec.get("function_name", "") if isinstance(test_spec, dict) else ""
+            starter_codes = get_starter_codes_for_challenge(fn_name, getattr(turn, "starter_code", None))
+
     return InterviewTurnOut(
         turn_id=turn.turn_id,
         question_index=turn.question_index,
-        question_type=getattr(turn, "question_type", None) or "conversational",
+        question_type=q_type,
         category=turn.category,
         difficulty_level=turn.difficulty_level,
         response_time=turn.response_time or "3-5 min response",
@@ -125,6 +135,7 @@ def _serialize_turn(turn: InterviewTurn) -> InterviewTurnOut:
         expected_topics=_loads_list(turn.expected_topics),
         options=_loads_json(getattr(turn, "options", None), []),
         starter_code=getattr(turn, "starter_code", None),
+        starter_codes=starter_codes,
         sample_cases=sample_cases,
         candidate_answer=turn.candidate_answer,
         score=turn.score,
@@ -339,6 +350,7 @@ def generate_custom_questions(
             expected_topics=q.get("expected_topics", []),
             options=q.get("options", []),
             starter_code=q.get("starter_code"),
+            starter_codes=q.get("starter_codes", {}),
             sample_cases=q.get("sample_cases", []),
             source=q.get("source"),
         )
@@ -542,6 +554,7 @@ def submit_interview_answer(
             code=payload.answer_text,
             test_spec=test_spec if isinstance(test_spec, dict) else {},
             expected_topics=expected,
+            language=payload.language,
         )
         turn.execution_result = json.dumps(eval_res.get("execution_result"))
     else:
@@ -598,7 +611,7 @@ def run_coding_sample_tests(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Run candidate Python code against sample test cases cleanly without finalizing the answer."""
+    """Run candidate code (Python, C, C++, or Java) against sample test cases without finalizing the answer."""
     session = db.query(InterviewSession).filter(InterviewSession.session_id == session_id).first()
     if not session:
         raise HTTPException(status_code=404, detail="Interview session not found")
@@ -617,7 +630,12 @@ def run_coding_sample_tests(
         raise HTTPException(status_code=404, detail="Coding question turn not found")
 
     test_spec = _loads_json(getattr(turn, "test_cases", None), {})
-    exec_res = execute_python_coding_submission(payload.code, test_spec if isinstance(test_spec, dict) else {}, only_samples=True)
+    exec_res = execute_coding_submission(
+        payload.code,
+        test_spec if isinstance(test_spec, dict) else {},
+        language=payload.language,
+        only_samples=True,
+    )
     return RunCodeOut(**exec_res)
 
 

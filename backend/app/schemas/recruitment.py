@@ -77,6 +77,7 @@ class QuestionItem(BaseModel):
     expected_topics: List[str] = []
     options: List[dict] = []
     starter_code: Optional[str] = None
+    starter_codes: dict = {}
     sample_cases: List[dict] = []
     source: Optional[str] = None
 
@@ -327,6 +328,7 @@ class InterviewTurnOut(BaseModel):
     expected_topics: List[str] = []
     options: List[dict] = []
     starter_code: Optional[str] = None
+    starter_codes: dict = {}
     sample_cases: List[dict] = []
     candidate_answer: Optional[str] = None
     score: Optional[float] = None
@@ -345,6 +347,7 @@ class InterviewTurnOut(BaseModel):
 class RunCodeIn(BaseModel):
     turn_id: Optional[int] = None
     code: str
+    language: str = "python"
 
 
 class RunCodeOut(BaseModel):
@@ -353,6 +356,7 @@ class RunCodeOut(BaseModel):
     results: List[dict] = []
     syntax_error: Optional[str] = None
     security_error: Optional[str] = None
+    language: Optional[str] = None
 
 
 class InterviewSessionDetailOut(BaseModel):
@@ -364,6 +368,7 @@ class InterviewAnswerIn(BaseModel):
     turn_id: Optional[int] = None
     question_index: Optional[int] = None
     answer_text: str
+    language: str = "python"
     use_llm: bool = True
 
 

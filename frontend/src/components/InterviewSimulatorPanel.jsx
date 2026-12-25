@@ -25,6 +25,7 @@ import {
 } from '../api/interview';
 import useSpeechToText, { detectDefaultSpeechLang } from '../hooks/useSpeechToText';
 import InterviewReportCard from './InterviewReportCard';
+import CodeEditor from './CodeEditor';
 
 const INTERVIEW_MODES = [
   {
@@ -41,11 +42,18 @@ const INTERVIEW_MODES = [
   },
   {
     id: 'coding',
-    label: 'Live Python Coding',
-    desc: 'Write code & run automated unit test cases',
+    label: 'Live Coding',
+    desc: 'C, C++, Java & Python with automated tests',
     icon: Code2,
   },
 ];
+
+function getTurnStarterCode(turn, lang) {
+  if (!turn) return '';
+  if (turn.starter_codes && turn.starter_codes[lang]) return turn.starter_codes[lang];
+  if (lang === 'python') return turn.starter_code || '';
+  return '';
+}
 
 /**
  * Interactive 3-Mode AI Interview Simulator for Candidates:
@@ -70,7 +78,9 @@ export default function InterviewSimulatorPanel({
   const [currentTurnIdx, setCurrentTurnIdx] = useState(0);
   const [answerText, setAnswerText] = useState('');
   const [selectedOption, setSelectedOption] = useState('');
+  const [codeLang, setCodeLang] = useState('python');
   const [codeDraft, setCodeDraft] = useState('');
+  const [codeDraftsByLang, setCodeDraftsByLang] = useState({});
   const [codeTestResult, setCodeTestResult] = useState(null);
   const [runningTests, setRunningTests] = useState(false);
   const [lastEvaluation, setLastEvaluation] = useState(null);
@@ -126,7 +136,11 @@ export default function InterviewSimulatorPanel({
     if (!turn) return;
     setCodeTestResult(turn.execution_result || null);
     if (turn.question_type === 'coding') {
-      setCodeDraft(turn.candidate_answer || turn.starter_code || '');
+      const initialLang = turn.execution_result?.language || 'python';
+      const initialCode = turn.candidate_answer || getTurnStarterCode(turn, initialLang);
+      setCodeLang(initialLang);
+      setCodeDraft(initialCode);
+      setCodeDraftsByLang({ [initialLang]: initialCode });
     } else if (turn.question_type === 'mcq') {
       setSelectedOption(turn.candidate_answer || '');
     } else {
@@ -167,7 +181,10 @@ export default function InterviewSimulatorPanel({
       setCurrentTurnIdx(0);
       const firstTurn = detail.turns?.[0];
       if (firstTurn?.question_type === 'coding') {
-        setCodeDraft(firstTurn.starter_code || '');
+        const starter = getTurnStarterCode(firstTurn, 'python');
+        setCodeLang('python');
+        setCodeDraft(starter);
+        setCodeDraftsByLang({ python: starter });
       }
       await loadSessions();
     } catch (err) {
@@ -189,7 +206,11 @@ export default function InterviewSimulatorPanel({
       setCurrentTurnIdx(targetIdx);
       const targetTurn = detail.turns?.[targetIdx];
       if (targetTurn?.question_type === 'coding') {
-        setCodeDraft(targetTurn.candidate_answer || targetTurn.starter_code || '');
+        const initLang = targetTurn.execution_result?.language || 'python';
+        const initCode = targetTurn.candidate_answer || getTurnStarterCode(targetTurn, initLang);
+        setCodeLang(initLang);
+        setCodeDraft(initCode);
+        setCodeDraftsByLang({ [initLang]: initCode });
       }
     } catch (err) {
       setError(err.message || 'Could not load interview session.');
@@ -206,6 +227,28 @@ export default function InterviewSimulatorPanel({
     }
   }
 
+  function handleCodeLangChange(nextLang) {
+    const turn = activeSession?.turns?.[currentTurnIdx];
+    const updatedMap = { ...codeDraftsByLang, [codeLang]: codeDraft };
+    const nextCode =
+      Object.prototype.hasOwnProperty.call(updatedMap, nextLang)
+        ? updatedMap[nextLang]
+        : getTurnStarterCode(turn, nextLang);
+    updatedMap[nextLang] = nextCode;
+    setCodeDraftsByLang(updatedMap);
+    setCodeLang(nextLang);
+    setCodeDraft(nextCode);
+    setCodeTestResult(null);
+  }
+
+  function handleResetCode() {
+    const turn = activeSession?.turns?.[currentTurnIdx];
+    const starter = getTurnStarterCode(turn, codeLang);
+    setCodeDraft(starter);
+    setCodeDraftsByLang((prev) => ({ ...prev, [codeLang]: starter }));
+    setCodeTestResult(null);
+  }
+
   async function handleRunSampleTests() {
     if (!activeSession || !codeDraft.trim()) return;
     const turn = activeSession.turns?.[currentTurnIdx];
@@ -216,6 +259,7 @@ export default function InterviewSimulatorPanel({
       const res = await runInterviewCodeApi(activeSession.report.session_id, {
         turn_id: turn.turn_id,
         code: codeDraft,
+        language: codeLang,
       });
       setCodeTestResult(res);
     } catch (err) {
@@ -247,6 +291,7 @@ export default function InterviewSimulatorPanel({
       const res = await submitInterviewAnswerApi(activeSession.report.session_id, {
         turn_id: activeTurn.turn_id,
         answer_text: submissionText,
+        language: qType === 'coding' ? codeLang : 'python',
         use_llm: qType === 'conversational',
       });
 
@@ -454,7 +499,7 @@ export default function InterviewSimulatorPanel({
                 </label>
               ) : (
                 <span className="text-[12px] text-[#657780]">
-                  Sandboxed Python 3 execution · Automated visible + hidden test grading
+                  Sandboxed C, C++, Java &amp; Python 3 execution · Automated visible + hidden test grading
                 </span>
               )}
 
@@ -621,42 +666,30 @@ export default function InterviewSimulatorPanel({
                       </div>
                     )}
 
-                    {/* MODE C: PYTHON LIVE CODE EDITOR */}
+                    {/* MODE C: MULTI-LANGUAGE CODEMIRROR 6 LIVE CODE EDITOR */}
                     {activeTurnType === 'coding' && (
-                      <div className="space-y-2.5">
-                        <div className="flex items-center justify-between">
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <label className="text-[12px] font-semibold text-[#20313B] flex items-center gap-1.5">
                             <Code2 className="w-4 h-4 text-[#176B87]" />
-                            <span>Python 3 Solution Editor</span>
+                            <span>Live Code Editor</span>
                           </label>
-                          <button
-                            type="button"
-                            onClick={() => setCodeDraft(currentTurn.starter_code || '')}
-                            className="text-[11px] text-[#657780] hover:text-[#20313B]"
-                          >
-                            Reset Starter Code
-                          </button>
+                          <span className="text-[11px] text-[#657780]">
+                            Switch tabs to code in Python, C, C++, or Java — drafts are saved per language
+                          </span>
                         </div>
 
-                        <textarea
-                          rows={10}
-                          required
-                          spellCheck={false}
+                        <CodeEditor
                           value={codeDraft}
-                          onChange={(e) => setCodeDraft(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Tab') {
-                              e.preventDefault();
-                              const start = e.target.selectionStart;
-                              const end = e.target.selectionEnd;
-                              const updated = codeDraft.slice(0, start) + '    ' + codeDraft.slice(end);
-                              setCodeDraft(updated);
-                              requestAnimationFrame(() => {
-                                e.target.selectionStart = e.target.selectionEnd = start + 4;
-                              });
-                            }
+                          onChange={(val) => {
+                            setCodeDraft(val);
+                            setCodeDraftsByLang((prev) => ({ ...prev, [codeLang]: val }));
                           }}
-                          className="w-full p-3.5 rounded-[10px] border border-[#20313B] bg-[#1B2A33] text-[#F7F9FA] font-mono text-[12px] leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#176B87]/40"
+                          language={codeLang}
+                          onLanguageChange={handleCodeLangChange}
+                          onReset={handleResetCode}
+                          onRun={handleRunSampleTests}
+                          height="340px"
                         />
 
                         {codeTestResult && (
@@ -665,10 +698,15 @@ export default function InterviewSimulatorPanel({
                               <span className="flex items-center gap-1.5 text-[#20313B]">
                                 <Terminal className="w-4 h-4 text-[#176B87]" />
                                 <span>Test Runner Output</span>
+                                {codeTestResult.language && (
+                                  <span className="px-1.5 py-0.5 rounded-[4px] bg-[#EAF1F4] text-[#176B87] text-[10px] font-mono uppercase">
+                                    {codeTestResult.language}
+                                  </span>
+                                )}
                               </span>
                               <span
                                 className={
-                                  codeTestResult.passed_count === codeTestResult.total_count && !codeTestResult.syntax_error
+                                  codeTestResult.passed_count === codeTestResult.total_count && !codeTestResult.syntax_error && !codeTestResult.security_error
                                     ? 'text-[#25836D]'
                                     : 'text-[#B77932]'
                                 }
@@ -678,9 +716,9 @@ export default function InterviewSimulatorPanel({
                             </div>
 
                             {(codeTestResult.syntax_error || codeTestResult.security_error) && (
-                              <div className="p-2.5 rounded-[6px] bg-[#F9EBEB] border border-[#E7CACA] text-[#C45D5D] font-mono text-[11px]">
+                              <pre className="p-2.5 rounded-[6px] bg-[#F9EBEB] border border-[#E7CACA] text-[#C45D5D] font-mono text-[11px] whitespace-pre-wrap overflow-x-auto">
                                 {codeTestResult.security_error || codeTestResult.syntax_error}
-                              </div>
+                              </pre>
                             )}
 
                             {codeTestResult.results?.length > 0 && (

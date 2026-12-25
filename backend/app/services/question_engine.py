@@ -841,7 +841,7 @@ MCQ_BANK: Dict[str, List[Dict[str, Any]]] = {
 
 
 # =========================================================================
-# MODE 3: LIVE PYTHON CODING CHALLENGES BANK
+# MODE 3: MULTI-LANGUAGE CODING CHALLENGES BANK (PYTHON / C / C++ / JAVA)
 # =========================================================================
 
 CODING_CHALLENGE_BANK: Dict[str, List[Dict[str, Any]]] = {
@@ -856,6 +856,12 @@ CODING_CHALLENGE_BANK: Dict[str, List[Dict[str, Any]]] = {
             ),
             "function_name": "compute_f1_score",
             "starter_code": "def compute_f1_score(tp: int, fp: int, fn: int) -> float:\n    # Write your solution here\n    pass\n",
+            "starter_codes": {
+                "python": "def compute_f1_score(tp: int, fp: int, fn: int) -> float:\n    # Write your solution here\n    pass\n",
+                "c": "#include <math.h>\n\ndouble compute_f1_score(int tp, int fp, int fn) {\n    // Return F1 score rounded to 4 decimal places\n    return 0.0;\n}\n",
+                "cpp": "#include <cmath>\n\ndouble compute_f1_score(int tp, int fp, int fn) {\n    // Return F1 score rounded to 4 decimal places\n    return 0.0;\n}\n",
+                "java": "import java.util.*;\n\nclass Solution {\n    public double compute_f1_score(int tp, int fp, int fn) {\n        // Return F1 score rounded to 4 decimal places\n        return 0.0;\n    }\n}\n",
+            },
             "sample_cases": [
                 {"input_args": [8, 2, 2], "expected": 0.8},
                 {"input_args": [0, 0, 5], "expected": 0.0},
@@ -878,6 +884,12 @@ CODING_CHALLENGE_BANK: Dict[str, List[Dict[str, Any]]] = {
             ),
             "function_name": "cosine_similarity",
             "starter_code": "import math\n\ndef cosine_similarity(vec_a: list, vec_b: list) -> float:\n    # Write your solution here\n    pass\n",
+            "starter_codes": {
+                "python": "import math\n\ndef cosine_similarity(vec_a: list, vec_b: list) -> float:\n    # Write your solution here\n    pass\n",
+                "c": "#include <math.h>\n\ndouble cosine_similarity(const double* vec_a, int vec_a_size, const double* vec_b, int vec_b_size) {\n    // Write your solution here\n    return 0.0;\n}\n",
+                "cpp": "#include <vector>\n#include <cmath>\n\ndouble cosine_similarity(const std::vector<double>& vec_a, const std::vector<double>& vec_b) {\n    // Write your solution here\n    return 0.0;\n}\n",
+                "java": "import java.util.*;\n\nclass Solution {\n    public double cosine_similarity(double[] vec_a, double[] vec_b) {\n        // Write your solution here\n        return 0.0;\n    }\n}\n",
+            },
             "sample_cases": [
                 {"input_args": [[1.0, 0.0], [1.0, 0.0]], "expected": 1.0},
                 {"input_args": [[1.0, 0.0], [0.0, 1.0]], "expected": 0.0},
@@ -901,6 +913,12 @@ CODING_CHALLENGE_BANK: Dict[str, List[Dict[str, Any]]] = {
             ),
             "function_name": "top_k_similar_candidates",
             "starter_code": "def top_k_similar_candidates(query_skills: list, candidates: list, k: int) -> list:\n    # Write your solution here\n    pass\n",
+            "starter_codes": {
+                "python": "def top_k_similar_candidates(query_skills: list, candidates: list, k: int) -> list:\n    # Write your solution here\n    pass\n",
+                "c": "#include <stdlib.h>\n#include <string.h>\n#include <ctype.h>\n\n// Candidate struct provided: { const char* name; const char** skills; int skill_count; }\nchar** top_k_similar_candidates(\n    const char** query_skills, int query_count,\n    const Candidate* candidates, int cand_count,\n    int k, int* return_size\n) {\n    // Write your solution here\n    *return_size = 0;\n    return NULL;\n}\n",
+                "cpp": "#include <algorithm>\n#include <cctype>\n#include <string>\n#include <unordered_set>\n#include <vector>\n\n// Candidate struct provided: { std::string name; std::vector<std::string> skills; }\nstd::vector<std::string> top_k_similar_candidates(\n    const std::vector<std::string>& query_skills,\n    const std::vector<Candidate>& candidates,\n    int k\n) {\n    // Write your solution here\n    return {};\n}\n",
+                "java": "import java.util.*;\n\n// Candidate class provided with public fields: String name; List<String> skills;\nclass Solution {\n    public List<String> top_k_similar_candidates(\n        List<String> query_skills,\n        List<Candidate> candidates,\n        int k\n    ) {\n        // Write your solution here\n        return new ArrayList<>();\n    }\n}\n",
+            },
             "sample_cases": [
                 {
                     "input_args": [
@@ -954,6 +972,12 @@ CODING_CHALLENGE_BANK: Dict[str, List[Dict[str, Any]]] = {
             ),
             "function_name": "two_sum_indices",
             "starter_code": "def two_sum_indices(nums: list, target: int) -> list:\n    # Write your O(n) solution here\n    pass\n",
+            "starter_codes": {
+                "python": "def two_sum_indices(nums: list, target: int) -> list:\n    # Write your O(n) solution here\n    pass\n",
+                "c": "#include <stdlib.h>\n\nint* two_sum_indices(const int* nums, int nums_size, int target, int* return_size) {\n    // Allocate and return 2 indices [i, j], or set *return_size = 0 and return NULL\n    *return_size = 0;\n    return NULL;\n}\n",
+                "cpp": "#include <unordered_map>\n#include <vector>\n\nstd::vector<int> two_sum_indices(const std::vector<int>& nums, int target) {\n    // Write your O(n) solution here\n    return {};\n}\n",
+                "java": "import java.util.*;\n\nclass Solution {\n    public int[] two_sum_indices(int[] nums, int target) {\n        // Write your O(n) solution here\n        return new int[]{};\n    }\n}\n",
+            },
             "sample_cases": [
                 {"input_args": [[2, 7, 11, 15], 9], "expected": [0, 1]},
                 {"input_args": [[3, 2, 4], 6], "expected": [1, 2]},
@@ -975,6 +999,12 @@ CODING_CHALLENGE_BANK: Dict[str, List[Dict[str, Any]]] = {
             ),
             "function_name": "is_valid_brackets",
             "starter_code": "def is_valid_brackets(s: str) -> bool:\n    # Write your stack-based solution here\n    pass\n",
+            "starter_codes": {
+                "python": "def is_valid_brackets(s: str) -> bool:\n    # Write your stack-based solution here\n    pass\n",
+                "c": "#include <stdbool.h>\n#include <stdlib.h>\n#include <string.h>\n\nbool is_valid_brackets(const char* s) {\n    // Write your stack-based solution here\n    return false;\n}\n",
+                "cpp": "#include <stack>\n#include <string>\n\nbool is_valid_brackets(const std::string& s) {\n    // Write your stack-based solution here\n    return false;\n}\n",
+                "java": "import java.util.*;\n\nclass Solution {\n    public boolean is_valid_brackets(String s) {\n        // Write your stack-based solution here\n        return false;\n    }\n}\n",
+            },
             "sample_cases": [
                 {"input_args": ["({[]})"], "expected": True},
                 {"input_args": ["([)]"], "expected": False},
@@ -998,6 +1028,12 @@ CODING_CHALLENGE_BANK: Dict[str, List[Dict[str, Any]]] = {
             ),
             "function_name": "allow_requests",
             "starter_code": "from collections import deque\n\ndef allow_requests(timestamps: list, max_calls: int, window: int) -> list:\n    # Track accepted timestamps in a sliding window\n    pass\n",
+            "starter_codes": {
+                "python": "from collections import deque\n\ndef allow_requests(timestamps: list, max_calls: int, window: int) -> list:\n    # Track accepted timestamps in a sliding window\n    pass\n",
+                "c": "#include <stdbool.h>\n#include <stdlib.h>\n\nbool* allow_requests(const int* timestamps, int timestamps_size, int max_calls, int window, int* return_size) {\n    // Allocate bool array of length timestamps_size and set *return_size\n    *return_size = 0;\n    return NULL;\n}\n",
+                "cpp": "#include <deque>\n#include <vector>\n\nstd::vector<bool> allow_requests(const std::vector<int>& timestamps, int max_calls, int window) {\n    // Track accepted timestamps in a sliding window\n    return {};\n}\n",
+                "java": "import java.util.*;\n\nclass Solution {\n    public boolean[] allow_requests(int[] timestamps, int max_calls, int window) {\n        // Track accepted timestamps in a sliding window\n        return new boolean[timestamps.length];\n    }\n}\n",
+            },
             "sample_cases": [
                 {"input_args": [[1, 2, 3, 4, 12], 2, 10], "expected": [True, True, False, False, True]},
             ],
@@ -1126,6 +1162,21 @@ Return ONLY valid JSON generating Multiple Choice Questions (MCQs) in this schem
     return selected
 
 
+def get_starter_codes_for_challenge(function_name: str, fallback_python: Optional[str] = None) -> Dict[str, str]:
+    """Return multi-language starter templates (`python`, `c`, `cpp`, `java`) for a challenge."""
+    for pool in CODING_CHALLENGE_BANK.values():
+        for ch in pool:
+            if ch.get("function_name") == function_name:
+                return dict(ch.get("starter_codes") or {"python": ch["starter_code"]})
+    py_code = fallback_python or f"def {function_name or 'solve'}(*args):\n    # Write your solution here\n    pass\n"
+    return {
+        "python": py_code,
+        "c": f"// Implement `{function_name or 'solve'}` in C (C11)\n",
+        "cpp": f"// Implement `{function_name or 'solve'}` in C++ (C++17)\n#include <vector>\n#include <string>\n",
+        "java": "import java.util.*;\n\nclass Solution {\n    // Implement the required method here\n}\n",
+    }
+
+
 def generate_coding_challenges_for_role(
     job_title: str,
     required_skills: List[str],
@@ -1133,7 +1184,7 @@ def generate_coding_challenges_for_role(
     num_questions: int = 2,
     use_llm: bool = False,
 ) -> List[Dict[str, Any]]:
-    """Generate role-specific & difficulty-calibrated Python coding challenges with executable test cases."""
+    """Generate role-specific & difficulty-calibrated multi-language coding challenges with executable test cases."""
     norm_diff = normalize_difficulty(difficulty)
     num_c = max(1, min(int(num_questions or 2), 3))
     track = detect_role_track(job_title)
@@ -1163,10 +1214,12 @@ def generate_coding_challenges_for_role(
             "response_time": "10-15 min coding",
             "question_type": "coding",
             "starter_code": c["starter_code"],
+            "starter_codes": dict(c.get("starter_codes") or {"python": c["starter_code"]}),
             "sample_cases": c["sample_cases"],
             "test_spec": {
                 "function_name": c["function_name"],
                 "test_cases": c["test_cases"],
+                "starter_codes": dict(c.get("starter_codes") or {"python": c["starter_code"]}),
             },
             "expected_topics": c["expected_topics"],
             "source": "coding_engine",

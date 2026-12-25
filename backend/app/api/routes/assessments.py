@@ -39,17 +39,18 @@ from app.models.job_assessment import (
 )
 from app.models.user import User
 from app.services.ats_connector import update_ats_status_after_interview
+from app.services.code_runner import execute_coding_submission
 from app.services.interview_evaluator import (
     evaluate_candidate_answer,
     evaluate_coding_answer,
     evaluate_mcq_answer,
-    execute_python_coding_submission,
 )
 from app.services.matching_engine import parse_skills
 from app.services.question_engine import (
     generate_coding_challenges_for_role,
     generate_interview_questions_for_role,
     generate_mcq_questions_for_role,
+    get_starter_codes_for_challenge,
     normalize_difficulty,
 )
 from app.services.voice_analyzer import evaluate_voice_answer, generate_voice_screening_questions
@@ -103,11 +104,13 @@ class AssessmentRespondIn(BaseModel):
     answer_text: str = ""
     transcript_text: str = ""
     duration_seconds: float = 0.0
+    language: str = "python"
     use_llm: bool = True
 
 
 class AssessmentRunCodeIn(BaseModel):
     code: str
+    language: str = "python"
 
 
 # =========================================================================
@@ -193,6 +196,13 @@ def _serialize_question(q: JobAssessmentQuestion, include_secrets: bool = False)
     test_spec = _loads(q.test_spec, {}) if q.test_spec else {}
     corr_meta = _loads(q.correct_option, {}) if q.correct_option else {}
     sample_cases = test_spec.get("sample_cases", []) if isinstance(test_spec, dict) else []
+    starter_codes: Dict[str, str] = {}
+    if q.question_type == "coding":
+        if isinstance(test_spec, dict) and isinstance(test_spec.get("starter_codes"), dict) and test_spec.get("starter_codes"):
+            starter_codes = test_spec["starter_codes"]
+        else:
+            fn_name = test_spec.get("function_name", "") if isinstance(test_spec, dict) else ""
+            starter_codes = get_starter_codes_for_challenge(fn_name, q.starter_code)
     out: Dict[str, Any] = {
         "question_id": q.question_id,
         "assessment_id": q.assessment_id,
@@ -205,6 +215,7 @@ def _serialize_question(q: JobAssessmentQuestion, include_secrets: bool = False)
         "expected_topics": _loads(q.expected_topics, []),
         "options": _loads(q.options, []),
         "starter_code": q.starter_code,
+        "starter_codes": starter_codes,
         "sample_cases": sample_cases,
         "source": q.source,
     }
@@ -399,7 +410,7 @@ def _compile_attempt_scores(db: Session, att: AssessmentAttempt, assess: JobAsse
     labels = {
         "mcq": "Technical MCQs",
         "voice": "Voice Screening",
-        "coding": "Python Coding",
+        "coding": "Coding Challenge",
         "conversational": "Written Q&A",
     }
     for key, label in labels.items():
@@ -1051,7 +1062,12 @@ def run_official_coding_samples(
     if not q or q.question_type != "coding":
         raise HTTPException(status_code=404, detail="Coding question not found in this assessment")
     t_spec = _loads(q.test_spec, {})
-    return execute_python_coding_submission(payload.code, t_spec if isinstance(t_spec, dict) else {}, only_samples=True)
+    return execute_coding_submission(
+        payload.code,
+        t_spec if isinstance(t_spec, dict) else {},
+        language=payload.language,
+        only_samples=True,
+    )
 
 
 @router.post("/attempts/{attempt_id}/questions/{question_id}/respond")
@@ -1114,6 +1130,7 @@ def respond_to_official_question(
             code=payload.answer_text,
             test_spec=t_spec if isinstance(t_spec, dict) else {},
             expected_topics=expected,
+            language=payload.language,
         )
         score_pct = float(ev["score"])
         resp.answer_text = payload.answer_text

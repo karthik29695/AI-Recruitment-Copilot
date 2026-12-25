@@ -20,11 +20,12 @@ import {
   publishJobAssessmentApi,
   closeJobAssessmentApi,
 } from '../api/assessments';
+import CodeEditor from './CodeEditor';
 
 const TYPE_META = {
   mcq: { label: 'MCQ', icon: ListChecks, badge: 'bg-[#EAF1F4] text-[#176B87] border-[#DCE5E9]' },
   voice: { label: 'Voice Answer', icon: Mic, badge: 'bg-[#FFF0E8] text-[#8C4422] border-[#FFD6C0]' },
-  coding: { label: 'Python Coding', icon: Code2, badge: 'bg-[#E8F4F0] text-[#25836D] border-[#CBE4DC]' },
+  coding: { label: 'Coding Challenge', icon: Code2, badge: 'bg-[#E8F4F0] text-[#25836D] border-[#CBE4DC]' },
   conversational: { label: 'Written Q&A', icon: MessageSquare, badge: 'bg-[#F7F9FA] text-[#20313B] border-[#C4D2D8]' },
 };
 
@@ -447,7 +448,7 @@ export default function AssessmentBuilderPanel({ jobs = [], selectedJobId = '', 
                   >
                     <option value="mcq">Technical MCQ</option>
                     <option value="voice">Voice Answer Prompt</option>
-                    <option value="coding">Python Coding Challenge</option>
+                    <option value="coding">Coding Challenge</option>
                     <option value="conversational">Open-Ended Written Q&amp;A</option>
                   </select>
                   <select
@@ -502,7 +503,18 @@ export default function AssessmentBuilderPanel({ jobs = [], selectedJobId = '', 
                 {customQ.question_type === 'coding' && (
                   <div className="space-y-2.5">
                     <input type="text" placeholder="Function name (e.g. solve)" value={customQ.function_name} onChange={(e) => setCustomQ({ ...customQ, function_name: e.target.value })} className="rc-input h-9 text-[12px]" />
-                    <textarea rows={3} placeholder="Starter Python code" value={customQ.starter_code} onChange={(e) => setCustomQ({ ...customQ, starter_code: e.target.value })} className="w-full p-3 rounded-[8px] border border-[#20313B] font-mono text-[11px] bg-[#1B2A33] text-[#F7F9FA]" />
+                    <div className="space-y-1">
+                      <label className="block text-[11px] text-[#657780]">
+                        Starter Code (Python reference template)
+                      </label>
+                      <CodeEditor
+                        value={customQ.starter_code}
+                        onChange={(val) => setCustomQ({ ...customQ, starter_code: val })}
+                        language="python"
+                        showLanguageTabs={false}
+                        height="180px"
+                      />
+                    </div>
                     <textarea rows={2} placeholder='JSON test cases: [{"input_args": [[1,2]], "expected": 3}]' value={customQ.sample_cases_json} onChange={(e) => setCustomQ({ ...customQ, sample_cases_json: e.target.value })} className="rc-textarea font-mono text-[11px]" />
                   </div>
                 )}

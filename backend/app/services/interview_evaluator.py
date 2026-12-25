@@ -9,6 +9,11 @@ Combines:
 import re
 from typing import Any, Dict, List, Optional
 
+from app.services.code_runner import (
+    LANGUAGE_META,
+    execute_coding_submission,
+    normalize_language,
+)
 from app.services.llm_matcher import invoke_llm_json
 from app.services.vector_store import vector_store
 
@@ -372,147 +377,20 @@ def execute_python_coding_submission(
     test_spec: Dict[str, Any],
     only_samples: bool = False,
 ) -> Dict[str, Any]:
-    """Safely run candidate Python code against test cases inside a timeout-bounded isolated subprocess."""
-    import json
-    import subprocess
-    import sys
-
-    src = (code or "").strip()
-    if not src:
-        return {
-            "passed_count": 0,
-            "total_count": 0,
-            "results": [],
-            "syntax_error": "No code submitted.",
-            "security_error": None,
-        }
-
-    err_msg = _validate_python_ast(src)
-    if err_msg:
-        is_syntax = err_msg.startswith("SyntaxError")
-        return {
-            "passed_count": 0,
-            "total_count": len(test_spec.get("test_cases") or []),
-            "results": [],
-            "syntax_error": err_msg if is_syntax else None,
-            "security_error": None if is_syntax else err_msg,
-        }
-
-    cases = list(test_spec.get("test_cases") or [])
-    if only_samples:
-        cases = cases[:2]
-    func_name = str(test_spec.get("function_name") or "").strip()
-
-    harness = """
-import json, sys, io, contextlib
-payload = json.loads(sys.stdin.read())
-code = payload["code"]
-func_name = payload["func_name"]
-cases = payload["cases"]
-ns = {}
-stdout_buf = io.StringIO()
-results = []
-try:
-    with contextlib.redirect_stdout(stdout_buf):
-        exec(compile(code, "<candidate_solution>", "exec"), ns, ns)
-    fn = ns.get(func_name)
-    if not callable(fn):
-        print(json.dumps({"error": f"Function '{func_name}' is not defined."}))
-        sys.exit(0)
-    for idx, tc in enumerate(cases):
-        args = tc.get("input_args", [])
-        expected = tc.get("expected")
-        try:
-            case_buf = io.StringIO()
-            with contextlib.redirect_stdout(case_buf):
-                actual = fn(*args)
-            if isinstance(expected, float) and isinstance(actual, (int, float)):
-                passed = abs(float(actual) - float(expected)) <= 1e-3
-            else:
-                passed = actual == expected
-            results.append({
-                "case": idx + 1,
-                "input": args,
-                "expected": expected,
-                "actual": actual,
-                "passed": bool(passed),
-                "stdout": case_buf.getvalue()[:200],
-                "error": None,
-            })
-        except Exception as exc:
-            results.append({
-                "case": idx + 1,
-                "input": args,
-                "expected": expected,
-                "actual": None,
-                "passed": False,
-                "stdout": "",
-                "error": f"{type(exc).__name__}: {exc}",
-            })
-    print(json.dumps({"results": results}))
-except Exception as exc:
-    print(json.dumps({"error": f"{type(exc).__name__}: {exc}"}))
-"""
-    try:
-        proc = subprocess.run(
-            [sys.executable, "-I", "-c", harness],
-            input=json.dumps({"code": src, "func_name": func_name, "cases": cases}),
-            capture_output=True,
-            text=True,
-            timeout=3.5,
-        )
-        out_raw = (proc.stdout or "").strip()
-        if not out_raw:
-            return {
-                "passed_count": 0,
-                "total_count": len(cases),
-                "results": [],
-                "syntax_error": (proc.stderr or "Execution produced no output.")[:300],
-                "security_error": None,
-            }
-        parsed = json.loads(out_raw)
-        if parsed.get("error"):
-            return {
-                "passed_count": 0,
-                "total_count": len(cases),
-                "results": [],
-                "syntax_error": parsed["error"],
-                "security_error": None,
-            }
-        results = parsed.get("results") or []
-        passed_cnt = sum(1 for r in results if r.get("passed"))
-        return {
-            "passed_count": passed_cnt,
-            "total_count": len(cases),
-            "results": results,
-            "syntax_error": None,
-            "security_error": None,
-        }
-    except subprocess.TimeoutExpired:
-        return {
-            "passed_count": 0,
-            "total_count": len(cases),
-            "results": [],
-            "syntax_error": "Time Limit Exceeded (execution exceeded 3.5s).",
-            "security_error": None,
-        }
-    except Exception as exc:
-        return {
-            "passed_count": 0,
-            "total_count": len(cases),
-            "results": [],
-            "syntax_error": f"Sandbox execution failed: {exc}",
-            "security_error": None,
-        }
+    """Backward-compatible Python coding sandbox wrapper delegating to multi-language `code_runner`."""
+    return execute_coding_submission(code, test_spec, language="python", only_samples=only_samples)
 
 
 def evaluate_coding_answer(
     code: str,
     test_spec: Dict[str, Any],
     expected_topics: Optional[List[str]] = None,
+    language: str = "python",
 ) -> Dict[str, Any]:
-    """Run candidate Python solution against test cases and return graded rubric scores + execution report."""
-    exec_res = execute_python_coding_submission(code, test_spec, only_samples=False)
+    """Compile/run candidate solution in Python, C, C++, or Java and return graded rubric scores + execution report."""
+    lang = normalize_language(language)
+    meta = LANGUAGE_META[lang]
+    exec_res = execute_coding_submission(code, test_spec, language=lang, only_samples=False)
     total = exec_res["total_count"] or 1
     passed = exec_res["passed_count"]
 
@@ -527,23 +405,27 @@ def evaluate_coding_answer(
             "missed_concepts": list(expected_topics or [])[:3],
             "follow_up_question": "",
             "execution_result": exec_res,
-            "scoring_engine": "python_sandbox_runner",
+            "scoring_engine": meta["engine"],
         }
 
     pass_ratio = passed / total
     tech = round(pass_ratio * 100.0, 1)
-    # Check code clarity (non-empty lines & return statement present)
-    code_lines = [ln for ln in (code or "").splitlines() if ln.strip() and not ln.strip().startswith("#")]
-    clarity = 92.0 if (len(code_lines) >= 3 and "return " in code) else 65.0
+    # Check code clarity (non-empty, non-comment lines & return statement present)
+    code_lines = [
+        ln for ln in (code or "").splitlines()
+        if ln.strip() and not ln.strip().startswith(("#", "//", "/*", "*"))
+    ]
+    has_return = bool(re.search(r"\breturn\b", code or ""))
+    clarity = 92.0 if (len(code_lines) >= 3 and has_return) else 65.0
     depth = round(max(pass_ratio * 95.0, 30.0), 1)
     composite = round(tech * 0.55 + depth * 0.30 + clarity * 0.15, 1)
 
     if passed == total:
-        feedback = f"All {passed}/{total} test cases passed cleanly! Solid edge-case handling and implementation correctness."
+        feedback = f"All {passed}/{total} test cases passed cleanly ({meta['label']})! Solid edge-case handling and implementation correctness."
         missed: List[str] = []
     else:
         failed_nums = [str(r["case"]) for r in exec_res["results"] if not r.get("passed")]
-        feedback = f"Passed {passed}/{total} test cases (failed case(s): {', '.join(failed_nums)}). Review edge cases and return format."
+        feedback = f"Passed {passed}/{total} test cases in {meta['label']} (failed case(s): {', '.join(failed_nums)}). Review edge cases and return format."
         missed = list(expected_topics or [])[:2]
 
     return {
@@ -555,6 +437,6 @@ def evaluate_coding_answer(
         "missed_concepts": missed,
         "follow_up_question": "What is the time and space complexity (Big-O) of your solution?" if passed == total else "",
         "execution_result": exec_res,
-        "scoring_engine": "python_sandbox_runner",
+        "scoring_engine": meta["engine"],
     }
 

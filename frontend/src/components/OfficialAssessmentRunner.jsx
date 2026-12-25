@@ -28,13 +28,21 @@ import {
 } from '../api/assessments';
 import { transcribeVoiceAudioApi } from '../api/voice';
 import useSpeechToText, { detectDefaultSpeechLang } from '../hooks/useSpeechToText';
+import CodeEditor from './CodeEditor';
 
 const SECTION_STYLE = {
   mcq: { label: 'MCQ', icon: ListChecks, pill: 'bg-[#EAF1F4] text-[#176B87] border-[#DCE5E9]' },
   voice: { label: 'Voice Answer', icon: Mic, pill: 'bg-[#FFF0E8] text-[#8C4422] border-[#FFD6C0]' },
-  coding: { label: 'Python Coding', icon: Code2, pill: 'bg-[#E8F4F0] text-[#25836D] border-[#CBE4DC]' },
+  coding: { label: 'Coding Challenge', icon: Code2, pill: 'bg-[#E8F4F0] text-[#25836D] border-[#CBE4DC]' },
   conversational: { label: 'Written Q&A', icon: MessageSquare, pill: 'bg-[#F7F9FA] text-[#20313B] border-[#C4D2D8]' },
 };
+
+function getQuestionStarterCode(q, lang) {
+  if (!q) return '';
+  if (q.starter_codes && q.starter_codes[lang]) return q.starter_codes[lang];
+  if (lang === 'python') return q.starter_code || '';
+  return '';
+}
 
 export default function OfficialAssessmentRunner({ preselectedJobId = null, onSubmitted = null }) {
   const [available, setAvailable] = useState([]);
@@ -46,7 +54,9 @@ export default function OfficialAssessmentRunner({ preselectedJobId = null, onSu
   const [mcqChoice, setMcqChoice] = useState('');
   const [writtenText, setWrittenText] = useState('');
   const [voiceTranscript, setVoiceTranscript] = useState('');
+  const [codeLang, setCodeLang] = useState('python');
   const [codeDraft, setCodeDraft] = useState('');
+  const [codeDraftsByLang, setCodeDraftsByLang] = useState({});
   const [codeTestResult, setCodeTestResult] = useState(null);
   const [savedIds, setSavedIds] = useState({});
 
@@ -94,7 +104,13 @@ export default function OfficialAssessmentRunner({ preselectedJobId = null, onSu
     if (!q) return;
     const existingResp = (attempt.responses || []).find((r) => r.question_id === q.question_id);
     if (q.question_type === 'mcq') setMcqChoice(existingResp?.answer_text || '');
-    else if (q.question_type === 'coding') setCodeDraft(existingResp?.answer_text || q.starter_code || '');
+    else if (q.question_type === 'coding') {
+      const initLang = existingResp?.execution_result?.language || 'python';
+      const initCode = existingResp?.answer_text || getQuestionStarterCode(q, initLang);
+      setCodeLang(initLang);
+      setCodeDraft(initCode);
+      setCodeDraftsByLang({ [initLang]: initCode });
+    }
     else if (q.question_type === 'voice') {
       setVoiceTranscript(existingResp?.transcript_text || '');
       setVoiceSeconds(Math.round(existingResp?.duration_seconds || 0));
@@ -272,13 +288,34 @@ export default function OfficialAssessmentRunner({ preselectedJobId = null, onSu
     }
   }
 
+  function handleCodeLangChange(nextLang) {
+    const q = attempt?.questions?.[currentIdx];
+    const updatedMap = { ...codeDraftsByLang, [codeLang]: codeDraft };
+    const nextCode = Object.prototype.hasOwnProperty.call(updatedMap, nextLang)
+      ? updatedMap[nextLang]
+      : getQuestionStarterCode(q, nextLang);
+    updatedMap[nextLang] = nextCode;
+    setCodeDraftsByLang(updatedMap);
+    setCodeLang(nextLang);
+    setCodeDraft(nextCode);
+    setCodeTestResult(null);
+  }
+
+  function handleResetCode() {
+    const q = attempt?.questions?.[currentIdx];
+    const starter = getQuestionStarterCode(q, codeLang);
+    setCodeDraft(starter);
+    setCodeDraftsByLang((prev) => ({ ...prev, [codeLang]: starter }));
+    setCodeTestResult(null);
+  }
+
   async function handleRunSampleTests() {
     const q = attempt?.questions?.[currentIdx];
     if (!q || !codeDraft.trim()) return;
     setBusy(true);
     setError(null);
     try {
-      const res = await runOfficialCodeSamplesApi(attempt.attempt_id, q.question_id, codeDraft);
+      const res = await runOfficialCodeSamplesApi(attempt.attempt_id, q.question_id, codeDraft, codeLang);
       setCodeTestResult(res);
     } catch (err) {
       setError(err.message || 'Could not run sample tests.');
@@ -300,8 +337,9 @@ export default function OfficialAssessmentRunner({ preselectedJobId = null, onSu
         if (!mcqChoice) throw new Error('Select an option first.');
         payload.answer_text = mcqChoice;
       } else if (q.question_type === 'coding') {
-        if (!codeDraft.trim()) throw new Error('Write your Python solution first.');
+        if (!codeDraft.trim()) throw new Error('Write your code solution first.');
         payload.answer_text = codeDraft;
+        payload.language = codeLang;
       } else if (q.question_type === 'voice') {
         if (!voiceTranscript.trim()) throw new Error('Speak or type your answer first.');
         payload.transcript_text = voiceTranscript.trim();
@@ -585,33 +623,62 @@ export default function OfficialAssessmentRunner({ preselectedJobId = null, onSu
 
             {/* CODING */}
             {q.question_type === 'coding' && (
-              <div className="space-y-2.5">
-                <textarea
-                  rows={9}
-                  spellCheck={false}
+              <div className="space-y-3">
+                <CodeEditor
                   value={codeDraft}
-                  onChange={(e) => setCodeDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Tab') {
-                      e.preventDefault();
-                      const s = e.target.selectionStart;
-                      const end = e.target.selectionEnd;
-                      setCodeDraft(codeDraft.slice(0, s) + '    ' + codeDraft.slice(end));
-                      requestAnimationFrame(() => {
-                        e.target.selectionStart = e.target.selectionEnd = s + 4;
-                      });
-                    }
+                  onChange={(val) => {
+                    setCodeDraft(val);
+                    setCodeDraftsByLang((prev) => ({ ...prev, [codeLang]: val }));
                   }}
-                  className="w-full p-3.5 rounded-[10px] border border-[#20313B] bg-[#1B2A33] text-[#F7F9FA] font-mono text-[12px] leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#176B87]/40"
+                  language={codeLang}
+                  onLanguageChange={handleCodeLangChange}
+                  onReset={handleResetCode}
+                  onRun={handleRunSampleTests}
+                  height="320px"
                 />
                 {codeTestResult && (
-                  <div className="p-3 rounded-[8px] bg-[#F7F9FA] border border-[#DCE5E9] text-[12px] space-y-1">
-                    <div className="font-semibold text-[#20313B] flex items-center gap-1.5">
-                      <Terminal className="w-4 h-4 text-[#176B87]" />
-                      Sample Tests: {codeTestResult.passed_count}/{codeTestResult.total_count} passed
+                  <div className="p-3 rounded-[8px] bg-[#F7F9FA] border border-[#DCE5E9] text-[12px] space-y-2">
+                    <div className="font-semibold text-[#20313B] flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5">
+                        <Terminal className="w-4 h-4 text-[#176B87]" />
+                        <span>Sample Tests</span>
+                        {codeTestResult.language && (
+                          <span className="px-1.5 py-0.5 rounded-[4px] bg-[#EAF1F4] text-[#176B87] text-[10px] font-mono uppercase">
+                            {codeTestResult.language}
+                          </span>
+                        )}
+                      </span>
+                      <span
+                        className={
+                          codeTestResult.passed_count === codeTestResult.total_count && !codeTestResult.syntax_error && !codeTestResult.security_error
+                            ? 'text-[#25836D]'
+                            : 'text-[#B77932]'
+                        }
+                      >
+                        {codeTestResult.passed_count}/{codeTestResult.total_count} passed
+                      </span>
                     </div>
                     {(codeTestResult.syntax_error || codeTestResult.security_error) && (
-                      <div className="text-[#C45D5D]">{codeTestResult.syntax_error || codeTestResult.security_error}</div>
+                      <pre className="p-2.5 rounded-[6px] bg-[#F9EBEB] border border-[#E7CACA] text-[#C45D5D] font-mono text-[11px] whitespace-pre-wrap overflow-x-auto">
+                        {codeTestResult.security_error || codeTestResult.syntax_error}
+                      </pre>
+                    )}
+                    {codeTestResult.results?.length > 0 && (
+                      <div className="space-y-1">
+                        {codeTestResult.results.map((r) => (
+                          <div
+                            key={r.case}
+                            className={`p-2 rounded-[6px] border font-mono text-[11px] ${
+                              r.passed
+                                ? 'bg-[#E8F4F0]/60 border-[#CBE4DC] text-[#25836D]'
+                                : 'bg-[#F9EBEB]/60 border-[#E7CACA] text-[#C45D5D]'
+                            }`}
+                          >
+                            Case #{r.case}: {r.passed ? 'PASS' : 'FAIL'} — Expected {JSON.stringify(r.expected)} | Got{' '}
+                            {r.error ? r.error : JSON.stringify(r.actual)}
+                          </div>
+                        ))}
+                      </div>
                     )}
                   </div>
                 )}
@@ -661,7 +728,7 @@ export default function OfficialAssessmentRunner({ preselectedJobId = null, onSu
           Published Assessments for Your Applied Jobs
         </h2>
         <p className="text-[13px] text-[#657780] max-w-2xl">
-          Each official assessment combines MCQs, Voice Answers, Python Coding, and Written Q&amp;A. Need to warm up first? Use <strong className="text-[#20313B]">Mock Interview</strong> or <strong className="text-[#20313B]">Voice Practice</strong> — those remain private to you.
+          Each official assessment combines MCQs, Voice Answers, Live Coding (C, C++, Java, Python), and Written Q&amp;A. Need to warm up first? Use <strong className="text-[#20313B]">Mock Interview</strong> or <strong className="text-[#20313B]">Voice Practice</strong> — those remain private to you.
         </p>
       </div>
 
