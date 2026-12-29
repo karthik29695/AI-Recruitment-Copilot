@@ -23,21 +23,18 @@ const ROLES = [
     title: 'Admin',
     contextText: 'Manage organizational requisitions, candidate rankings, and hiring approvals.',
     icon: ShieldCheck,
-    demoEmail: 'hr@infosys.com',
   },
   {
     id: 'recruiter',
-    title: 'Talent Recruiter',
+    title: 'Recruiter',
     contextText: 'Parse resumes, manage requisitions, and review scored candidate dossiers.',
     icon: Briefcase,
-    demoEmail: 'recruiter@infosys.com',
   },
   {
     id: 'candidate',
     title: 'Job Candidate',
     contextText: 'Manage your resume profile, browse open roles, and take assessments.',
     icon: UserCheck,
-    demoEmail: 'candidate@gmail.com',
   },
 ];
 
@@ -70,15 +67,6 @@ export default function AuthPage() {
     setShowPassword(false);
     setError(null);
     setSuccessMsg(null);
-  };
-
-  const handleDemoFill = (roleObj) => {
-    setSelectedRole(roleObj.id);
-    setMode('login');
-    setEmail(roleObj.demoEmail);
-    setPassword('Password123!');
-    setPasswordFocused(true);
-    setError(null);
   };
 
   const handleSubmit = async (e) => {
@@ -184,7 +172,7 @@ export default function AuthPage() {
               Workspace Role
             </label>
             <div
-              className="grid grid-cols-3 gap-1 p-1 bg-[#F7F9FA] border border-[#DCE5E9] rounded-[8px]"
+              className="flex items-stretch gap-1 p-1 bg-[#F7F9FA] border border-[#DCE5E9] rounded-[8px]"
               role="tablist"
               aria-label="Select Role"
             >
@@ -198,7 +186,7 @@ export default function AuthPage() {
                     role="tab"
                     aria-selected={isSelected}
                     onClick={() => handleRoleSelect(role.id)}
-                    className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-[6px] text-[12px] font-medium transition-colors ${
+                    className={`flex-auto flex items-center justify-center gap-1 sm:gap-1.5 py-2 px-2 sm:px-3 rounded-[6px] text-[11px] sm:text-[12px] font-medium transition-colors whitespace-nowrap min-w-0 ${
                       isSelected
                         ? 'bg-[#EAF1F4] text-[#176B87]'
                         : 'text-[#657780] hover:text-[#20313B]'
@@ -210,7 +198,7 @@ export default function AuthPage() {
                       }`}
                       strokeWidth={1.75}
                     />
-                    <span className="truncate">{role.title}</span>
+                    <span>{role.title}</span>
                   </button>
                 );
               })}
@@ -408,38 +396,6 @@ export default function AuthPage() {
               )}
             </button>
           </form>
-        </div>
-
-        {/* Visually Secondary Compact Quick Demo Access */}
-        <div className="px-1 space-y-2">
-          <div className="flex items-center justify-between text-[11px] text-[#657780]">
-            <span className="font-medium uppercase tracking-wider">Demo accounts</span>
-            <span>
-              Password:{' '}
-              <code className="font-mono text-[#20313B] bg-white/80 px-1.5 py-0.5 rounded border border-[#DCE5E9]">
-                Password123!
-              </code>
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {ROLES.map((role) => {
-              const isSelected = selectedRole === role.id;
-              return (
-                <button
-                  key={role.id}
-                  type="button"
-                  onClick={() => handleDemoFill(role)}
-                  className={`flex-1 min-w-[110px] py-1.5 px-2.5 text-center rounded-[8px] border text-[12px] font-medium transition-colors ${
-                    isSelected
-                      ? 'bg-white border-[#176B87]/40 text-[#176B87]'
-                      : 'bg-white/60 border-[#DCE5E9] text-[#657780] hover:bg-white hover:text-[#20313B]'
-                  }`}
-                >
-                  {role.title}
-                </button>
-              );
-            })}
-          </div>
         </div>
       </div>
     </div>

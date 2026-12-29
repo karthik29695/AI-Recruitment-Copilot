@@ -824,7 +824,7 @@ export default function OfficialAssessmentRunner({ preselectedJobId = null, onSu
           Published Assessments for Your Applied Jobs
         </h2>
         <p className="text-[13px] text-[#657780] max-w-2xl">
-          Each official assessment combines MCQs, Voice Answers, Live Coding (C, C++, Java, Python), and Written Q&amp;A. Need to warm up first? Use <strong className="text-[#20313B]">Mock Interview</strong> or <strong className="text-[#20313B]">Voice Practice</strong> — those remain private to you.
+          Each official assessment combines MCQs, Voice Answers, Live Coding (C, C++, Java, Python), and Written Q&amp;A. Need to warm up first? Use <strong className="text-[#20313B]">Mock Interview</strong> to practice all four formats in one place.
         </p>
       </div>
 

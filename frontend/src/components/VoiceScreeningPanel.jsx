@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Eye,
   RefreshCw,
+  ArrowLeft,
 } from 'lucide-react';
 import {
   startVoiceScreeningApi,
@@ -35,6 +36,8 @@ export default function VoiceScreeningPanel({
   jobs = [],
   applications = [],
   preselectedJobId = null,
+  embedded = false,
+  onActiveSessionChange = null,
   onScreeningCompleted = null,
 }) {
   const [selectedJobId, setSelectedJobId] = useState('');
@@ -93,6 +96,12 @@ export default function VoiceScreeningPanel({
   useEffect(() => {
     currentIdxRef.current = currentIdx;
   }, [currentIdx]);
+
+  useEffect(() => {
+    if (onActiveSessionChange) {
+      onActiveSessionChange(Boolean(activeSession));
+    }
+  }, [activeSession, onActiveSessionChange]);
 
   useEffect(() => {
     loadSessions();
@@ -439,115 +448,167 @@ export default function VoiceScreeningPanel({
   const activeTurn = activeSession?.turns?.[currentIdx];
   const isCompleted = activeSession?.report?.status === 'completed';
 
+  function handleExitToSetup() {
+    stopAllAudio(false);
+    setActiveSession(null);
+    setLastTurnResult(null);
+    setTranscript('');
+    setElapsedSeconds(0);
+    setRecordedBlob(null);
+  }
+
   return (
-    <div className="space-y-6">
-      {/* Editorial Studio Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-[18px] font-semibold text-[#20313B]">Voice Practice</h2>
-            <span className="inline-flex items-center px-2 py-0.5 rounded-[6px] bg-[#EAF1F4] text-[#657780] border border-[#DCE5E9] text-[11px] font-medium">
-              Private · Only you can see results
+    <div className="space-y-5 min-w-0 w-full overflow-x-hidden">
+      {/* Standalone Header (hidden when embedded inside UnifiedMockInterviewPanel or while session is open) */}
+      {!embedded && !activeSession && (
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <h2 className="text-[18px] font-semibold text-[#20313B]">Voice Interview</h2>
+            <p className="text-[13px] text-[#657780]">
+              Speak answers aloud or edit transcripts. Evaluated on <strong className="text-[#20313B]">Technical Knowledge</strong>,{' '}
+              <strong className="text-[#20313B]">Communication Skill</strong>, and <strong className="text-[#20313B]">Confidence</strong> with pace and filler-word coaching.
+            </p>
+          </div>
+          {!sttSupported && (
+            <span className="px-2.5 py-1 rounded-[8px] bg-[#FBF1E4] text-[#B77932] border border-[#EDD8BC] text-[11px] font-medium">
+              Browser STT unavailable — Manual transcript enabled
             </span>
-          </div>
-          <p className="text-[13px] text-[#657780]">
-            Speak answers aloud or edit transcripts. Evaluated on <strong className="text-[#20313B]">Technical Knowledge</strong>,{' '}
-            <strong className="text-[#20313B]">Communication Skill</strong>, and <strong className="text-[#20313B]">Confidence</strong> with pace and filler-word coaching.
-          </p>
+          )}
         </div>
-        {!sttSupported && (
-          <span className="px-2.5 py-1 rounded-[8px] bg-[#FBF1E4] text-[#B77932] border border-[#EDD8BC] text-[11px] font-medium">
-            Browser STT unavailable — Manual transcript enabled
-          </span>
-        )}
-      </div>
+      )}
 
-      {/* Session Configuration Bar */}
-      <form onSubmit={handleStartSession} className="rc-panel p-5 space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end text-[12px]">
-          <div className="md:col-span-4 space-y-1">
-            <label className="rc-label mb-1">Target Job Role</label>
-            <select
-              value={selectedJobId}
-              onChange={(e) => setSelectedJobId(e.target.value)}
-              className="rc-input h-9 text-[12px]"
-              required
-            >
-              {jobs.length === 0 ? (
-                <option value="">No jobs posted yet</option>
-              ) : (
-                jobs.map((j) => (
-                  <option key={j.job_id} value={String(j.job_id)}>
-                    {j.job_title}
-                  </option>
-                ))
-              )}
-            </select>
+      {/* Session Configuration Bar (hidden while a voice session or report is active) */}
+      {!activeSession ? (
+        <form onSubmit={handleStartSession} className="rc-panel p-5 space-y-4">
+          {embedded && !sttSupported && (
+            <div className="px-3 py-2 rounded-[8px] bg-[#FBF1E4] text-[#B77932] border border-[#EDD8BC] text-[11px] font-medium">
+              Browser STT unavailable — Manual transcript enabled
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 text-[12px] items-end">
+            <div className="md:col-span-5 min-w-0">
+              <label className="rc-label mb-1">Target Role Requisition</label>
+              <select
+                value={selectedJobId}
+                onChange={(e) => setSelectedJobId(e.target.value)}
+                className="rc-input h-9 text-[12px]"
+                required
+              >
+                {jobs.length === 0 ? (
+                  <option value="">No jobs posted yet</option>
+                ) : (
+                  jobs.map((j) => (
+                    <option key={j.job_id} value={String(j.job_id)}>
+                      {j.job_title} {j.department ? `(${j.department})` : ''}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+
+            <div className="md:col-span-3 min-w-0">
+              <label className="rc-label mb-1">Difficulty Tier</label>
+              <select
+                value={difficulty}
+                onChange={(e) => setDifficulty(e.target.value)}
+                className="rc-input h-9 text-[12px]"
+              >
+                <option value="Mixed">Mixed (Progressive)</option>
+                <option value="Basic">Basic (Foundational)</option>
+                <option value="Intermediate">Intermediate (Applied)</option>
+                <option value="Advanced">Advanced (System Design)</option>
+              </select>
+            </div>
+
+            <div className="md:col-span-4 min-w-0">
+              <label className="rc-label mb-1">Questions</label>
+              <select
+                value={numQuestions}
+                onChange={(e) => setNumQuestions(Number(e.target.value))}
+                className="rc-input h-9 text-[12px]"
+              >
+                <option value={2}>2 Spoken Prompts</option>
+                <option value={3}>3 Spoken Prompts</option>
+                <option value={4}>4 Spoken Prompts</option>
+              </select>
+            </div>
           </div>
 
-          <div className="md:col-span-2 space-y-1">
-            <label className="rc-label mb-1">Difficulty</label>
-            <select
-              value={difficulty}
-              onChange={(e) => setDifficulty(e.target.value)}
-              className="rc-input h-9 text-[12px]"
-            >
-              <option value="Mixed">Mixed</option>
-              <option value="Basic">Basic</option>
-              <option value="Intermediate">Intermediate</option>
-              <option value="Advanced">Advanced</option>
-            </select>
-          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="flex flex-wrap items-center gap-4 text-[12px] text-[#657780]">
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={autoSpeak}
+                  onChange={(e) => setAutoSpeak(e.target.checked)}
+                  className="rounded border-[#C4D2D8] accent-[#176B87]"
+                />
+                <span>Read Questions Aloud</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={useLlm}
+                  onChange={(e) => setUseLlm(e.target.checked)}
+                  className="rounded border-[#C4D2D8] accent-[#176B87]"
+                />
+                <span>AI Rubric Evaluation</span>
+              </label>
+            </div>
 
-          <div className="md:col-span-2 space-y-1">
-            <label className="rc-label mb-1">Questions</label>
-            <select
-              value={numQuestions}
-              onChange={(e) => setNumQuestions(Number(e.target.value))}
-              className="rc-input h-9 text-[12px]"
-            >
-              <option value={2}>2 Spoken Prompts</option>
-              <option value={3}>3 Spoken Prompts</option>
-              <option value={4}>4 Spoken Prompts</option>
-            </select>
-          </div>
-
-          <div className="md:col-span-2 flex items-center gap-3 h-9 text-[11px] text-[#657780]">
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={autoSpeak}
-                onChange={(e) => setAutoSpeak(e.target.checked)}
-                className="rounded border-[#C4D2D8] accent-[#176B87]"
-              />
-              <span>Read Aloud</span>
-            </label>
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={useLlm}
-                onChange={(e) => setUseLlm(e.target.checked)}
-                className="rounded border-[#C4D2D8] accent-[#176B87]"
-              />
-              <span>AI Eval</span>
-            </label>
-          </div>
-
-          <div className="md:col-span-2">
-            <button type="submit" disabled={starting || jobs.length === 0} className="rc-btn-primary w-full h-9 justify-center text-[12px]">
-              <Play className="w-3.5 h-3.5" />
-              <span>{starting ? 'Starting...' : 'Start Voice Screen'}</span>
+            <button type="submit" disabled={starting || jobs.length === 0} className="rc-btn-primary h-9 px-4 text-[13px]">
+              <Play className="w-4 h-4" />
+              <span>{starting ? 'Starting...' : 'Start Voice Interview'}</span>
             </button>
           </div>
-        </div>
 
-        {error && (
-          <div className="px-3.5 py-2.5 rounded-[8px] bg-[#F9EBEB] border border-[#E7CACA] text-[#C45D5D] text-[12px] flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 flex-shrink-0" />
-            <span>{error}</span>
+          {error && (
+            <div className="px-3.5 py-2.5 rounded-[8px] bg-[#F9EBEB] border border-[#E7CACA] text-[#C45D5D] text-[12px] flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+        </form>
+      ) : (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={handleExitToSetup}
+                className="rc-btn-secondary h-8 px-2.5 text-[12px]"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>{isCompleted ? 'Back to Setup' : 'Exit Practice'}</span>
+              </button>
+              <h2 className="text-[16px] font-semibold text-[#20313B] truncate">
+                {activeSession.report.job_title}
+              </h2>
+              <span className="inline-flex items-center px-2 py-0.5 rounded-[6px] bg-[#EAF1F4] text-[#657780] border border-[#DCE5E9] text-[11px] font-medium">
+                {isCompleted ? 'Voice Report' : 'Active Voice Practice'} · {activeSession.report.difficulty}
+              </span>
+            </div>
+            {isCompleted && (
+              <button
+                type="button"
+                onClick={handleExitToSetup}
+                className="rc-btn-primary h-8 px-3 text-[12px]"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>New Practice</span>
+              </button>
+            )}
           </div>
-        )}
-      </form>
+
+          {error && (
+            <div className="px-3.5 py-2.5 rounded-[8px] bg-[#F9EBEB] border border-[#E7CACA] text-[#C45D5D] text-[12px] flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Active Voice Screening Room */}
       {activeSession && !isCompleted && activeTurn && (
@@ -643,13 +704,13 @@ export default function VoiceScreeningPanel({
               </button>
             )}
 
-            <div className="inline-flex items-center divide-x divide-[#DCE5E9] text-[12px] text-[#657780] bg-[#F7F9FA] rounded-[8px] border border-[#DCE5E9] tabular-nums">
-              <span className="inline-flex items-center gap-1.5 px-3 py-2">
+            <div className="inline-flex flex-wrap items-center divide-x divide-[#DCE5E9] text-[12px] text-[#657780] bg-[#F7F9FA] rounded-[8px] border border-[#DCE5E9] tabular-nums max-w-full">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-2">
                 <Clock className="w-3.5 h-3.5 text-[#176B87]" />
                 {String(Math.floor(elapsedSeconds / 60)).padStart(2, '0')}:{String(elapsedSeconds % 60).padStart(2, '0')}
               </span>
-              <span className="px-3 py-2">Words: <strong className="text-[#20313B]">{wordCount}</strong></span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-2">
+              <span className="px-2.5 py-2">Words: <strong className="text-[#20313B]">{wordCount}</strong></span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-2">
                 <Gauge className="w-3.5 h-3.5 text-[#25836D]" />
                 {estWpm} WPM
               </span>
@@ -825,7 +886,8 @@ export default function VoiceScreeningPanel({
         <VoiceScreeningReportCard report={activeSession.report} turns={activeSession.turns} />
       )}
 
-      {/* Voice Screening History */}
+      {/* Voice Screening History (hidden during active voice session to keep focus) */}
+      {(!activeSession || isCompleted) && (
       <div className="rc-panel overflow-hidden">
         <div className="px-5 py-3.5 border-b border-[#DCE5E9]">
           <h3 className="text-[14px] font-semibold text-[#20313B]">
@@ -876,6 +938,7 @@ export default function VoiceScreeningPanel({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

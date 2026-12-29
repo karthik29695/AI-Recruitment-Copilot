@@ -4,10 +4,8 @@ import DashboardShell from '../../components/DashboardShell';
 import ExpandableJobDetails from '../../components/ExpandableJobDetails';
 import StatusBadge from '../../components/StatusBadge';
 import ScoreBar from '../../components/ScoreBar';
-import InterviewSimulatorPanel from '../../components/InterviewSimulatorPanel';
-import VoiceScreeningPanel from '../../components/VoiceScreeningPanel';
+import UnifiedMockInterviewPanel from '../../components/UnifiedMockInterviewPanel';
 import OfficialAssessmentRunner from '../../components/OfficialAssessmentRunner';
-import { FeedbackWidget } from '../../components/AnalyticsCharts';
 import {
   getCandidateProfileApi,
   updateCandidateSkillsApi,
@@ -47,9 +45,10 @@ export default function CandidateDashboard() {
   const { user } = useAuth();
   const fileInputRef = useRef(null);
 
-  // Tab State: 'dashboard' | 'browse_jobs' | 'applied_jobs' | 'interview_simulator'
+  // Tab State: 'dashboard' | 'browse_jobs' | 'applied_jobs' | 'official_assessments' | 'mock_interview'
   const [activeTab, setActiveTab] = useState('dashboard');
   const [simulatorJobId, setSimulatorJobId] = useState(null);
+  const [mockInitialMode, setMockInitialMode] = useState('conversational');
 
   // Profile State
   const [profile, setProfile] = useState(null);
@@ -357,8 +356,7 @@ export default function CandidateDashboard() {
     { id: 'browse_jobs', label: 'Browse Jobs', icon: Briefcase, count: jobs.length },
     { id: 'applied_jobs', label: 'Jobs Applied', icon: Send, count: applications.length },
     { id: 'official_assessments', label: 'Official Assessments', icon: Award },
-    { id: 'interview_simulator', label: 'Mock Practice (Private)', icon: Mic },
-    { id: 'voice_screening', label: 'Voice Practice (Private)', icon: Volume2 },
+    { id: 'mock_interview', label: 'Mock Interview', icon: Mic },
   ];
 
   const candidateDisplayName = profile?.name || user?.full_name || 'Candidate';
@@ -1284,23 +1282,25 @@ export default function CandidateDashboard() {
                               type="button"
                               onClick={() => {
                                 setSimulatorJobId(app.job_id);
-                                setActiveTab('voice_screening');
+                                setMockInitialMode('voice');
+                                setActiveTab('mock_interview');
                               }}
                               className="rc-btn-secondary h-8 px-3 text-[11px]"
                             >
                               <Volume2 className="w-3.5 h-3.5 text-[#176B87]" />
-                              <span>Start Voice Screen</span>
+                              <span>Start Voice Interview</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => {
                                 setSimulatorJobId(app.job_id);
-                                setActiveTab('interview_simulator');
+                                setMockInitialMode('conversational');
+                                setActiveTab('mock_interview');
                               }}
                               className="rc-btn-primary h-8 px-3 text-[11px]"
                             >
                               <Play className="w-3.5 h-3.5" />
-                              <span>Start AI Interview Simulation</span>
+                              <span>Start Mock Interview</span>
                             </button>
                           </div>
                         </div>
@@ -1347,33 +1347,16 @@ export default function CandidateDashboard() {
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 5: PRIVATE MOCK INTERVIEW PRACTICE (CANDIDATE ONLY)                   */}
+      {/* TAB 5: UNIFIED MOCK INTERVIEW (OPEN Q&A, MCQS, CODING, VOICE)             */}
       {/* ========================================================================= */}
-      {activeTab === 'interview_simulator' && (
-        <div className="space-y-6">
-          <InterviewSimulatorPanel
-            jobs={jobs}
-            applications={applications}
-            preselectedJobId={simulatorJobId}
-            onInterviewCompleted={loadAllData}
-          />
-          <FeedbackWidget category="interview" />
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* TAB 5: AI VOICE SCREENING STUDIO                                          */}
-      {/* ========================================================================= */}
-      {activeTab === 'voice_screening' && (
-        <div className="space-y-6">
-          <VoiceScreeningPanel
-            jobs={jobs}
-            applications={applications}
-            preselectedJobId={simulatorJobId}
-            onScreeningCompleted={loadAllData}
-          />
-          <FeedbackWidget category="voice_screening" />
-        </div>
+      {activeTab === 'mock_interview' && (
+        <UnifiedMockInterviewPanel
+          jobs={jobs}
+          applications={applications}
+          preselectedJobId={simulatorJobId}
+          initialMode={mockInitialMode}
+          onSessionCompleted={loadAllData}
+        />
       )}
     </DashboardShell>
   );

@@ -240,7 +240,7 @@ export default function DashboardShell({
   );
 
   return (
-    <div className="min-h-screen bg-[#F7F9FA] flex">
+    <div className="min-h-screen bg-[#F7F9FA] flex overflow-x-hidden">
       {/* Desktop Collapsible Sidebar (240px <-> 68px) */}
       <aside
         className={`hidden lg:block flex-shrink-0 fixed inset-y-0 left-0 z-30 transition-[width] duration-200 ease-out ${
@@ -265,7 +265,7 @@ export default function DashboardShell({
 
       {/* Main Content Column */}
       <div
-        className={`flex-1 flex flex-col min-w-0 transition-[padding-left] duration-200 ease-out ${
+        className={`flex-1 flex flex-col min-w-0 overflow-x-hidden transition-[padding-left] duration-200 ease-out ${
           sidebarCollapsed ? 'lg:pl-[68px]' : 'lg:pl-[240px]'
         }`}
       >

@@ -67,10 +67,13 @@ export default function InterviewSimulatorPanel({
   jobs = [],
   applications = [],
   preselectedJobId = null,
+  embedded = false,
+  externalMode = null,
+  onActiveSessionChange = null,
   onInterviewCompleted = null,
 }) {
   const [selectedJobId, setSelectedJobId] = useState('');
-  const [interviewMode, setInterviewMode] = useState('conversational');
+  const [interviewMode, setInterviewMode] = useState(externalMode || 'conversational');
   const [difficulty, setDifficulty] = useState('Mixed');
   const [numQuestions, setNumQuestions] = useState(5);
   const [useAiQuestions, setUseAiQuestions] = useState(true);
@@ -110,6 +113,20 @@ export default function InterviewSimulatorPanel({
       stt.reset();
     };
   }, []);
+
+  // Sync externally controlled mode when embedded inside UnifiedMockInterviewPanel
+  useEffect(() => {
+    if (externalMode && externalMode !== interviewMode) {
+      setInterviewMode(externalMode);
+    }
+  }, [externalMode]);
+
+  // Inform parent wrapper whenever a session/report opens or closes
+  useEffect(() => {
+    if (onActiveSessionChange) {
+      onActiveSessionChange(Boolean(activeSession));
+    }
+  }, [activeSession, onActiveSessionChange]);
 
   useEffect(() => {
     if (preselectedJobId) {
@@ -390,62 +407,59 @@ export default function InterviewSimulatorPanel({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 min-w-0 w-full overflow-x-hidden">
       {error && (
-        <div className="px-4 py-3 rounded-[10px] bg-[#F9EBEB] border border-[#E7CACA] text-[#C45D5D] text-[13px] flex items-center gap-2">
+        <div className="px-4 py-3 rounded-[10px] bg-[#F9EBEB] border border-[#E7CACA] text-[#C45D5D] text-[13px] flex items-center gap-2 min-w-0">
           <AlertCircle className="w-4 h-4 flex-shrink-0" />
-          <span>{error}</span>
+          <span className="break-words min-w-0">{error}</span>
         </div>
       )}
 
       {/* Setup / Launch New Simulation (hidden while a mock assessment is active or its report is open) */}
       {!activeSession ? (
-        <form onSubmit={handleStartSimulation} className="space-y-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+        <form onSubmit={handleStartSimulation} className="space-y-4 min-w-0">
+          {!embedded && (
             <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-[18px] font-semibold text-[#20313B]">Interview Practice</h2>
-                <span className="inline-flex items-center px-2 py-0.5 rounded-[6px] bg-[#EAF1F4] text-[#657780] border border-[#DCE5E9] text-[11px] font-medium">
-                  Private · Visible only to you
-                </span>
-              </div>
+              <h2 className="text-[18px] font-semibold text-[#20313B]">Mock Interview</h2>
               <p className="text-[13px] text-[#657780]">
-                Prepare for technical interviews through personalized simulations. Practice freely before taking official assessments.
+                Prepare for technical interviews through personalized simulations before taking official assessments.
               </p>
             </div>
-          </div>
+          )}
 
           <div className="rc-panel overflow-hidden">
-            {/* Compact 3-Mode Selector */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#DCE5E9] border-b border-[#DCE5E9]">
-              {INTERVIEW_MODES.map((m) => {
-                const Icon = m.icon;
-                const selected = interviewMode === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setInterviewMode(m.id)}
-                    className={`px-5 py-3.5 text-left transition-colors relative ${
-                      selected
-                        ? 'bg-[#EAF1F4]/70'
-                        : 'bg-white hover:bg-[#F7F9FA]'
-                    }`}
-                  >
-                    {selected && (
-                      <span className="absolute inset-x-0 top-0 h-[2px] bg-[#176B87]" aria-hidden="true" />
-                    )}
-                    <div className="flex items-center gap-2">
-                      <Icon className={`w-4 h-4 ${selected ? 'text-[#176B87]' : 'text-[#657780]'}`} />
-                      <span className={`font-semibold text-[13px] ${selected ? 'text-[#176B87]' : 'text-[#20313B]'}`}>
-                        {m.label}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-[#657780] mt-1 leading-snug pl-6">{m.desc}</p>
-                  </button>
-                );
-              })}
-            </div>
+            {/* Compact 3-Mode Selector (only when standalone, not embedded inside UnifiedMockInterviewPanel) */}
+            {!embedded && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#DCE5E9] border-b border-[#DCE5E9]">
+                {INTERVIEW_MODES.map((m) => {
+                  const Icon = m.icon;
+                  const selected = interviewMode === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setInterviewMode(m.id)}
+                      className={`px-5 py-3.5 text-left transition-colors relative min-w-0 ${
+                        selected
+                          ? 'bg-[#EAF1F4]/70'
+                          : 'bg-white hover:bg-[#F7F9FA]'
+                      }`}
+                    >
+                      {selected && (
+                        <span className="absolute inset-x-0 top-0 h-[2px] bg-[#176B87]" aria-hidden="true" />
+                      )}
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Icon className={`w-4 h-4 flex-shrink-0 ${selected ? 'text-[#176B87]' : 'text-[#657780]'}`} />
+                        <span className={`font-semibold text-[13px] truncate ${selected ? 'text-[#176B87]' : 'text-[#20313B]'}`}>
+                          {m.label}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#657780] mt-1 leading-snug pl-6">{m.desc}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Configuration Area */}
             <div className="p-5 space-y-4">
@@ -546,9 +560,6 @@ export default function InterviewSimulatorPanel({
               </h2>
               <span className="inline-flex items-center px-2 py-0.5 rounded-[6px] bg-[#EAF1F4] text-[#657780] border border-[#DCE5E9] text-[11px] font-medium">
                 {isCompleted ? 'Practice Report' : 'Active Practice'} · {activeSession.report.difficulty}
-              </span>
-              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-[6px] bg-[#F7F9FA] text-[#91A0A8] border border-[#DCE5E9] text-[11px]">
-                Private
               </span>
             </div>
           </div>
