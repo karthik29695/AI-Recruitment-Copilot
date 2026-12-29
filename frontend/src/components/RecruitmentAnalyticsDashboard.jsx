@@ -15,7 +15,6 @@ import {
 import {
   getAnalyticsOverviewApi,
   exportAnalyticsCsvApi,
-  getSystemStatusApi,
   getFeedbackSummaryApi,
 } from '../api/analytics';
 import { listVoiceScreeningsApi, getVoiceScreeningApi } from '../api/voice';
@@ -24,7 +23,6 @@ import {
   ScoreHistogramChart,
   SkillGapBarChart,
   ModalityBreakdownChart,
-  SystemStatusBar,
   FeedbackWidget,
 } from './AnalyticsCharts';
 import InterviewAnalyticsPanel from './InterviewAnalyticsPanel';
@@ -39,7 +37,6 @@ import VoiceScreeningReportCard from './VoiceScreeningReportCard';
 export default function RecruitmentAnalyticsDashboard({ refreshTrigger = 0 }) {
   const [subTab, setSubTab] = useState('overview'); // overview | insights | reports
   const [overview, setOverview] = useState(null);
-  const [sysStatus, setSysStatus] = useState(null);
   const [fbSummary, setFbSummary] = useState(null);
   const [voiceSessions, setVoiceSessions] = useState([]);
   const [selectedVoiceDetail, setSelectedVoiceDetail] = useState(null);
@@ -54,14 +51,12 @@ export default function RecruitmentAnalyticsDashboard({ refreshTrigger = 0 }) {
   async function loadAll() {
     setLoading(true);
     try {
-      const [ov, st, fb, vs] = await Promise.all([
+      const [ov, fb, vs] = await Promise.all([
         getAnalyticsOverviewApi(),
-        getSystemStatusApi().catch(() => null),
         getFeedbackSummaryApi().catch(() => null),
         listVoiceScreeningsApi().catch(() => []),
       ]);
       setOverview(ov);
-      setSysStatus(st);
       setFbSummary(fb);
       setVoiceSessions(vs || []);
     } catch (err) {
@@ -152,9 +147,6 @@ export default function RecruitmentAnalyticsDashboard({ refreshTrigger = 0 }) {
           </button>
         </div>
       </div>
-
-      {/* Live System Health Strip */}
-      <SystemStatusBar status={sysStatus} />
 
       {/* SUB-TAB 1: EXECUTIVE OVERVIEW & HIRING FUNNEL */}
       {subTab === 'overview' && (

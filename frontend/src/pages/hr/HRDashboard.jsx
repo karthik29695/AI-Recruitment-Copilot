@@ -10,9 +10,7 @@ import RecruitmentAnalyticsDashboard from '../../components/RecruitmentAnalytics
 import AssessmentBuilderPanel from '../../components/AssessmentBuilderPanel';
 import AssessmentLeaderboardPanel from '../../components/AssessmentLeaderboardPanel';
 import ATSIntegrationPanel from '../../components/ATSIntegrationPanel';
-import {
-  getCandidateConsolidatedReportApi,
-} from '../../api/analytics';
+import { exportDossierPdf } from '../../utils/exportDossierPdf';
 import { syncMatchToATSApi } from '../../api/ats';
 import {
   getHRAnalyticsApi,
@@ -47,11 +45,9 @@ import {
   HelpCircle,
   Eye,
   ArrowRight,
-  Activity,
   BarChart3,
   Link2,
   Download,
-  Printer,
 } from 'lucide-react';
 
 export default function HRDashboard() {
@@ -108,23 +104,6 @@ export default function HRDashboard() {
 
   async function loadAllData() {
     await Promise.all([loadAnalytics(), loadRequisitions(), loadCandidates()]);
-  }
-
-  async function handleExportCandidateReport(jobId, candidateId, candName) {
-    try {
-      const report = await getCandidateConsolidatedReportApi(jobId, candidateId);
-      const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${(candName || 'candidate').toLowerCase().replace(/\s+/g, '_')}_evaluation_report.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      console.warn('Report export failed:', err);
-    }
   }
 
   async function loadAnalytics() {
@@ -353,8 +332,6 @@ export default function HRDashboard() {
   const recruitersSub = analytics?.recruiters_sub ?? 'Recruiting team';
   const accuracy = analytics?.screening_accuracy ?? 'Ready';
   const accuracySub = analytics?.accuracy_sub ?? 'Resume parsing active';
-  const atsStatus = analytics?.ats_status ?? 'Online';
-  const atsSub = analytics?.ats_sub ?? 'Connected to system';
   const organizationName =
     analytics?.organization || user?.company_or_institution || 'Corporate Admin';
 
@@ -406,26 +383,17 @@ export default function HRDashboard() {
       pageTitle="Organization Control Center"
       pageSubtitle={`${organizationName} · Requisition oversight, candidate ranking & hiring approvals`}
       headerActions={
-        <>
-          <div className="inline-flex items-center gap-2 h-9 px-3 rounded-[8px] bg-white border border-[#DCE5E9] text-[12px] font-medium text-[#20313B]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#25836D]" />
-            <span>Platform Active</span>
-            <span className="text-[#C4D2D8]">|</span>
-            <span className="text-[#657780]">{atsStatus}</span>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setPostMode('form');
-              setShowPostModal(true);
-            }}
-            className="rc-btn-primary"
-          >
-            <PlusCircle className="w-4 h-4" strokeWidth={1.75} />
-            <span>Post New Requisition</span>
-          </button>
-        </>
+        <button
+          type="button"
+          onClick={() => {
+            setPostMode('form');
+            setShowPostModal(true);
+          }}
+          className="rc-btn-primary"
+        >
+          <PlusCircle className="w-4 h-4" strokeWidth={1.75} />
+          <span>Post New Requisition</span>
+        </button>
       }
     >
       {/* Global Notification */}
@@ -462,7 +430,7 @@ export default function HRDashboard() {
       {activeTab === 'dashboard' && (
         <div className="space-y-6">
           {/* Grouped Metrics Strip */}
-          <div className="rc-metric-strip grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rc-metric-strip grid-cols-1 sm:grid-cols-3">
             <div className="px-5 py-4">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-medium text-[#657780] uppercase tracking-wider">
@@ -505,21 +473,6 @@ export default function HRDashboard() {
               </div>
               <span className="text-[12px] text-[#25836D] font-medium mt-0.5 inline-block">
                 {accuracySub}
-              </span>
-            </div>
-
-            <div className="px-5 py-4">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-medium text-[#657780] uppercase tracking-wider">
-                  ATS Synchronization
-                </span>
-                <Activity className="w-3.5 h-3.5 text-[#25836D]" strokeWidth={1.75} />
-              </div>
-              <div className="text-[24px] font-semibold text-[#20313B] mt-1">
-                {loadingAnalytics ? '—' : atsStatus}
-              </div>
-              <span className="text-[12px] text-[#657780] mt-0.5 inline-block">
-                {atsSub}
               </span>
             </div>
           </div>
@@ -699,33 +652,6 @@ export default function HRDashboard() {
                         Shortlist qualified candidates, extend offers, or close evaluations.
                       </p>
                     </div>
-                  </div>
-                </div>
-              </section>
-
-              {/* Compact Platform Status Panel */}
-              <section className="rc-panel p-5 space-y-3">
-                <div className="flex items-center justify-between pb-2 border-b border-[#DCE5E9]">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#657780]">
-                    System Status
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#25836D]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#25836D]" />
-                    {atsStatus}
-                  </span>
-                </div>
-                <div className="divide-y divide-[#DCE5E9] text-[12px]">
-                  <div className="py-2 flex items-center justify-between">
-                    <span className="text-[#657780]">ATS Synchronization</span>
-                    <span className="font-medium text-[#20313B]">{atsSub}</span>
-                  </div>
-                  <div className="py-2 flex items-center justify-between">
-                    <span className="text-[#657780]">Screening Engine</span>
-                    <span className="font-medium text-[#20313B]">{accuracySub}</span>
-                  </div>
-                  <div className="py-2 last:pb-0 flex items-center justify-between">
-                    <span className="text-[#657780]">Organization Scope</span>
-                    <span className="font-medium text-[#20313B]">{organizationName}</span>
                   </div>
                 </div>
               </section>
@@ -1429,30 +1355,16 @@ export default function HRDashboard() {
                       <div className="flex flex-wrap items-center gap-2 self-start">
                         <button
                           type="button"
-                          onClick={() =>
-                            handleExportCandidateReport(
-                              dossierData.job_id,
-                              dossierData.candidate.candidate_id,
-                              dossierData.candidate.name
-                            )
-                          }
-                          className="rc-btn-secondary h-8 px-2.5 text-[11px]"
-                          title="Download consolidated Candidate Evaluation Report (JSON)"
+                          onClick={() => exportDossierPdf(dossierData, dossierRow?.job_title)}
+                          className="rc-btn-primary h-8 px-3 text-[11px]"
+                          title="Save complete candidate dossier as PDF"
                         >
-                          <Download className="w-3.5 h-3.5 text-[#25836D]" />
-                          <span>Report</span>
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Download PDF</span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => window.print()}
-                          className="rc-btn-secondary h-8 px-2.5 text-[11px]"
-                          title="Print / Save dossier as PDF"
-                        >
-                          <Printer className="w-3.5 h-3.5 text-[#657780]" />
-                        </button>
-                        <div className="inline-flex items-center gap-1.5 bg-[#F7F9FA] px-2.5 py-1.5 rounded-[8px] border border-[#DCE5E9]">
-                          <FileText className="w-3.5 h-3.5 text-[#176B87]" strokeWidth={1.75} />
-                          <span className="text-[12px] font-medium text-[#20313B]">
+                        <div className="inline-flex items-center gap-1.5 bg-[#F7F9FA] px-2.5 py-1.5 rounded-[8px] border border-[#DCE5E9] max-w-[260px]">
+                          <FileText className="w-3.5 h-3.5 text-[#176B87] flex-shrink-0" strokeWidth={1.75} />
+                          <span className="text-[12px] font-medium text-[#20313B] truncate">
                             {dossierData.candidate.resume_path || 'Resume.pdf'}
                           </span>
                         </div>
