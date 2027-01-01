@@ -63,6 +63,13 @@ function getTurnStarterCode(turn, lang) {
  * - Mode 2: Role-specific MCQs with instant answer grading & explanation
  * - Mode 3: Interactive Python Coding Challenge with sandboxed test runner
  */
+const CODING_CATEGORY_OPTIONS = [
+  { id: 'ai_ml', label: 'AI / ML' },
+  { id: 'dsa', label: 'DSA' },
+  { id: 'backend', label: 'Backend / System Design' },
+  { id: 'strings_arrays', label: 'Strings & Arrays' },
+];
+
 export default function InterviewSimulatorPanel({
   jobs = [],
   applications = [],
@@ -76,6 +83,7 @@ export default function InterviewSimulatorPanel({
   const [interviewMode, setInterviewMode] = useState(externalMode || 'conversational');
   const [difficulty, setDifficulty] = useState('Mixed');
   const [numQuestions, setNumQuestions] = useState(5);
+  const [codingCategories, setCodingCategories] = useState([]);
   const [useAiQuestions, setUseAiQuestions] = useState(true);
 
   const [sessions, setSessions] = useState([]);
@@ -140,14 +148,12 @@ export default function InterviewSimulatorPanel({
     }
   }, [preselectedJobId, applications, jobs, selectedJobId]);
 
-  // Adjust sensible question count when switching between Q&A/MCQ vs Coding
+  // Ensure non-coding modes start at >= 3 questions when switching away from coding (never clamp 4..10 coding!)
   useEffect(() => {
-    if (interviewMode === 'coding' && numQuestions > 3) {
-      setNumQuestions(2);
-    } else if (interviewMode !== 'coding' && numQuestions < 3) {
+    if (interviewMode !== 'coding' && numQuestions < 3) {
       setNumQuestions(5);
     }
-  }, [interviewMode, numQuestions]);
+  }, [interviewMode]);
 
   // Sync starter code / draft when switching active turn
   useEffect(() => {
@@ -210,8 +216,9 @@ export default function InterviewSimulatorPanel({
         job_id: Number(selectedJobId),
         difficulty,
         interview_mode: interviewMode,
+        coding_categories: interviewMode === 'coding' ? codingCategories : [],
         num_questions: Number(numQuestions),
-        use_llm: interviewMode === 'coding' ? false : useAiQuestions,
+        use_llm: useAiQuestions,
       });
       setActiveSession(detail);
       setCurrentTurnIdx(0);
@@ -502,37 +509,83 @@ export default function InterviewSimulatorPanel({
                   >
                     {interviewMode === 'coding' ? (
                       <>
-                        <option value={1}>1 Coding Problem</option>
-                        <option value={2}>2 Coding Problems</option>
-                        <option value={3}>3 Coding Problems</option>
+                        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                          <option key={n} value={n}>
+                            {n} Coding Problem{n > 1 ? 's' : ''}
+                          </option>
+                        ))}
                       </>
                     ) : (
                       <>
-                        <option value={3}>3 Questions (Quick)</option>
-                        <option value={4}>4 Questions (Standard)</option>
-                        <option value={5}>5 Questions (Comprehensive)</option>
+                        {[3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                          <option key={n} value={n}>
+                            {n} Questions
+                          </option>
+                        ))}
                       </>
                     )}
                   </select>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                {interviewMode !== 'coding' ? (
-                  <label className="flex items-center gap-2 text-[12px] text-[#657780] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={useAiQuestions}
-                      onChange={(e) => setUseAiQuestions(e.target.checked)}
-                      className="rounded border-[#C4D2D8] accent-[#176B87]"
-                    />
-                    <span>Use AI Question Generator (automatically falls back offline)</span>
+              {interviewMode === 'coding' && (
+                <div className="space-y-1.5 pt-2 border-t border-[#DCE5E9]">
+                  <label className="block text-[11px] font-medium text-[#657780]">
+                    Coding Topic <span className="text-[#91A0A8]">(empty = match role &amp; mix categories)</span>
                   </label>
-                ) : (
-                  <span className="text-[12px] text-[#657780]">
-                    Sandboxed C, C++, Java &amp; Python 3 execution · Automated visible + hidden test grading
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setCodingCategories([])}
+                      className={`px-2.5 py-1 rounded-[6px] text-[11px] font-medium border transition-colors ${
+                        codingCategories.length === 0
+                          ? 'bg-[#EAF1F4] text-[#176B87] border-[#176B87]/40'
+                          : 'bg-white text-[#657780] border-[#DCE5E9] hover:text-[#20313B]'
+                      }`}
+                    >
+                      Auto (Match Role)
+                    </button>
+                    {CODING_CATEGORY_OPTIONS.map((cat) => {
+                      const active = codingCategories.includes(cat.id);
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() =>
+                            setCodingCategories((prev) =>
+                              prev.includes(cat.id)
+                                ? prev.filter((c) => c !== cat.id)
+                                : [...prev, cat.id]
+                            )
+                          }
+                          className={`px-2.5 py-1 rounded-[6px] text-[11px] font-medium border transition-colors ${
+                            active
+                              ? 'bg-[#EAF1F4] text-[#176B87] border-[#176B87]/40'
+                              : 'bg-white text-[#657780] border-[#DCE5E9] hover:text-[#20313B]'
+                          }`}
+                        >
+                          {cat.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <label className="flex items-center gap-2 text-[12px] text-[#657780] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={useAiQuestions}
+                    onChange={(e) => setUseAiQuestions(e.target.checked)}
+                    className="rounded border-[#C4D2D8] accent-[#176B87]"
+                  />
+                  <span>
+                    {interviewMode === 'coding'
+                      ? 'Use AI Question Generator (self-validated, falls back to 21-problem bank)'
+                      : 'Use AI Question Generator (automatically falls back offline)'}
                   </span>
-                )}
+                </label>
 
                 <button type="submit" disabled={starting || !selectedJobId} className="rc-btn-primary">
                   <Play className="w-4 h-4" />

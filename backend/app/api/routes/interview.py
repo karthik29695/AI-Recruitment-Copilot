@@ -330,6 +330,8 @@ def generate_custom_questions(
             difficulty=payload.difficulty,
             num_questions=payload.num_questions,
             use_llm=payload.use_llm,
+            categories=payload.coding_categories,
+            shuffle=True,
         )
     else:
         raw_qs = generate_interview_questions_for_role(
@@ -392,12 +394,33 @@ def start_interview_session(
             use_llm=payload.use_llm,
         )
     elif mode == "coding":
+        # Avoid repeating coding problems seen in the candidate's recent mock sessions
+        recent_turns = (
+            db.query(InterviewTurn)
+            .join(InterviewSession, InterviewTurn.session_id == InterviewSession.session_id)
+            .filter(
+                InterviewSession.candidate_id == cand.candidate_id,
+                InterviewTurn.question_type == "coding",
+            )
+            .order_by(InterviewTurn.turn_id.desc())
+            .limit(10)
+            .all()
+        )
+        recent_fns: List[str] = []
+        for rt in recent_turns:
+            spec = _loads_json(getattr(rt, "test_cases", None), {})
+            if isinstance(spec, dict) and spec.get("function_name"):
+                recent_fns.append(str(spec["function_name"]))
+
         questions = generate_coding_challenges_for_role(
             job_title=job.job_title,
             required_skills=req_skills,
             difficulty=norm_diff,
             num_questions=payload.num_questions,
             use_llm=payload.use_llm,
+            categories=payload.coding_categories,
+            exclude_functions=recent_fns,
+            shuffle=True,
         )
     else:
         questions = generate_interview_questions_for_role(

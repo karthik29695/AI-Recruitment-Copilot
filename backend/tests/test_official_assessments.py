@@ -24,6 +24,7 @@ from app.api.routes.assessments import (
     AssessmentQuestionIn,
     AssessmentRespondIn,
     GenerateMixIn,
+    QuestionPointsIn,
     add_custom_assessment_question,
     generate_mixed_assessment_questions,
     get_job_assessment_leaderboard,
@@ -33,6 +34,7 @@ from app.api.routes.assessments import (
     respond_to_official_question,
     start_official_assessment,
     submit_official_assessment,
+    update_assessment_question_points,
     update_job_assessment_meta,
 )
 from app.api.routes.interview import (
@@ -200,7 +202,25 @@ def run_official_assessment_tests():
         )
         published = publish_job_assessment(job_id=job.job_id, db=db, current_user=rec)
         assert published["status"] == "published" and published["total_questions"] == 5
-        print(f"[OK] Published mixed official assessment ({published['total_questions']} Qs, {published['total_points']} pts)")
+        # Verify inline PATCH points update recalculates total_points cleanly
+        first_q = published["questions"][0]
+        old_pts = float(first_q["points"])
+        old_total = float(published["total_points"])
+        patched = update_assessment_question_points(
+            question_id=first_q["question_id"],
+            payload=QuestionPointsIn(points=old_pts + 5.0),
+            db=db,
+            current_user=rec,
+        )
+        assert abs(float(patched["total_points"]) - (old_total + 5.0)) < 1e-6
+        # Restore original points before running leaderboard assertions
+        published = update_assessment_question_points(
+            question_id=first_q["question_id"],
+            payload=QuestionPointsIn(points=old_pts),
+            db=db,
+            current_user=rec,
+        )
+        print(f"[OK] Published mixed official assessment ({published['total_questions']} Qs, {published['total_points']} pts) & verified PATCH points")
 
         # 3. APPLIED-ONLY GUARD: Unapplied candidate u3 cannot see or start it (403)
         assert len(list_available_official_assessments(db=db, current_user=u3)) == 0
@@ -216,18 +236,15 @@ def run_official_assessment_tests():
         a1 = start_official_assessment(job_id=job.job_id, db=db, current_user=u1)
         assert all("correct_option" not in q for q in a1["questions"]), "Answer keys must be stripped during attempt!"
 
+        from tests.coding_ref_solutions import REFERENCE_SOLUTIONS
         # Lookup answer keys from author view ONLY for test assertions
         correct_map = {q["question_id"]: q.get("correct_option") for q in published["questions"]}
-        solutions = {
-            "two_sum_indices": "def two_sum_indices(nums, target):\n    seen={}\n    for i,n in enumerate(nums):\n        if target-n in seen: return [seen[target-n], i]\n        seen[n]=i\n    return []\n",
-            "compute_f1_score": "def compute_f1_score(tp,fp,fn):\n    if tp+fp==0 or tp+fn==0: return 0.0\n    p=tp/(tp+fp); r=tp/(tp+fn)\n    return round(2*p*r/(p+r),4) if p+r>0 else 0.0\n",
-        }
         for q in a1["questions"]:
             qid = q["question_id"]
             if q["question_type"] == "mcq":
                 respond_to_official_question(attempt_id=a1["attempt_id"], question_id=qid, payload=AssessmentRespondIn(answer_text=correct_map[qid] or "A", use_llm=False), db=db, current_user=u1)
             elif q["question_type"] == "coding":
-                sol = next((code for fn, code in solutions.items() if fn in (q.get("starter_code") or "")), "def solve(): return 0\n")
+                sol = next((code for fn, code in REFERENCE_SOLUTIONS.items() if fn in (q.get("starter_code") or "")), "def solve(): return 0\n")
                 respond_to_official_question(attempt_id=a1["attempt_id"], question_id=qid, payload=AssessmentRespondIn(answer_text=sol, use_llm=False), db=db, current_user=u1)
             elif q["question_type"] == "voice":
                 respond_to_official_question(attempt_id=a1["attempt_id"], question_id=qid, payload=AssessmentRespondIn(transcript_text="I built a scalable Python FastAPI backend with SQL indexing, caching, and automated Docker rollbacks reducing latency by 40 percent.", duration_seconds=18.0, use_llm=False), db=db, current_user=u1)

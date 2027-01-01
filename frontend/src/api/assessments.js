@@ -32,6 +32,13 @@ export async function deleteAssessmentQuestionApi(questionId) {
   });
 }
 
+export async function updateAssessmentQuestionPointsApi(questionId, points) {
+  return apiRequest(`/assessments/questions/${questionId}/points`, {
+    method: 'PATCH',
+    body: JSON.stringify({ points: Number(points) }),
+  });
+}
+
 export async function publishJobAssessmentApi(jobId) {
   return apiRequest(`/assessments/jobs/${jobId}/publish`, {
     method: 'POST',

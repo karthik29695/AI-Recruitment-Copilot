@@ -383,9 +383,10 @@ def run_milestone3_interview_tests():
             ),
         }
 
+        from tests.coding_ref_solutions import REFERENCE_SOLUTIONS
         for t in coding_session.turns:
             sol_code = next(
-                (code for fn_name, code in solutions.items() if fn_name in (t.starter_code or "")),
+                (code for fn_name, code in REFERENCE_SOLUTIONS.items() if fn_name in (t.starter_code or "")),
                 "",
             )
             assert sol_code, f"No matching test solution found for starter: {t.starter_code}"

@@ -16,6 +16,32 @@ export async function fetchAuthenticatedBlob(urlOrEndpoint) {
   return response.blob();
 }
 
+function formatApiError(data, fallback = 'An unexpected error occurred') {
+  const detail = data?.detail ?? data?.message;
+  if (!detail) return fallback;
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail)) {
+    const msgs = detail
+      .map((item) => {
+        if (typeof item === 'string') return item;
+        if (item && typeof item === 'object') {
+          const field = Array.isArray(item.loc)
+            ? item.loc.filter((part) => part !== 'body' && part !== 'query' && part !== 'path').join('.')
+            : '';
+          const msg = item.msg || item.message || JSON.stringify(item);
+          return field ? `${field}: ${msg}` : msg;
+        }
+        return String(item);
+      })
+      .filter(Boolean);
+    return msgs.length > 0 ? msgs.join(' · ') : fallback;
+  }
+  if (typeof detail === 'object') {
+    return detail.message || JSON.stringify(detail);
+  }
+  return String(detail);
+}
+
 export async function apiRequest(endpoint, options = {}) {
   const token = localStorage.getItem('rc_token');
   const isFormData = options.body instanceof FormData;
@@ -36,8 +62,7 @@ export async function apiRequest(endpoint, options = {}) {
   const data = isJson ? await response.json() : await response.text();
 
   if (!response.ok) {
-    const errorMsg = data?.detail || data?.message || 'An unexpected error occurred';
-    throw new Error(errorMsg);
+    throw new Error(formatApiError(typeof data === 'string' ? { detail: data } : data));
   }
 
   return data;

@@ -8,9 +8,16 @@ Supports:
 """
 
 import json
+import random
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
+from app.services.coding_bank import (
+    CODING_CATEGORY_META,
+    CODING_CHALLENGE_BANK,
+    ROLE_TRACK_TO_CODING_CATEGORIES,
+)
+from app.services.code_runner import _infer_signature, execute_coding_submission
 from app.services.llm_matcher import invoke_llm_json
 
 VALID_DIFFICULTIES = ("Basic", "Intermediate", "Advanced", "Mixed")
@@ -444,7 +451,7 @@ def generate_interview_questions_for_role(
     missing_list = list(missing_skills or [])
     req_list = [s.strip() for s in (required_skills or []) if str(s).strip()]
     project_titles = _extract_project_titles(candidate_projects)
-    num_q = max(3, min(int(num_questions or 5), 8))
+    num_q = max(1, min(int(num_questions or 5), 10))
 
     if use_llm:
         llm_qs = _generate_with_llm(
@@ -841,213 +848,10 @@ MCQ_BANK: Dict[str, List[Dict[str, Any]]] = {
 
 
 # =========================================================================
-# MODE 3: MULTI-LANGUAGE CODING CHALLENGES BANK (PYTHON / C / C++ / JAVA)
+# MODE 3: MULTI-LANGUAGE CODING CHALLENGES BANK (RE-EXPORTED FROM coding_bank.py)
 # =========================================================================
-
-CODING_CHALLENGE_BANK: Dict[str, List[Dict[str, Any]]] = {
-    "ai_ml": [
-        {
-            "difficulty_level": "Basic",
-            "category": "Coding Challenge (AI/ML)",
-            "question_text": (
-                "Implement `compute_f1_score(tp, fp, fn)` that returns the F1 score rounded to 4 decimal places.\n"
-                "Rules: Precision = tp / (tp + fp), Recall = tp / (tp + fn), F1 = 2 * P * R / (P + R).\n"
-                "Return `0.0` if `(tp + fp) == 0`, `(tp + fn) == 0`, or `(P + R) == 0`."
-            ),
-            "function_name": "compute_f1_score",
-            "starter_code": "def compute_f1_score(tp: int, fp: int, fn: int) -> float:\n    # Write your solution here\n    pass\n",
-            "starter_codes": {
-                "python": "def compute_f1_score(tp: int, fp: int, fn: int) -> float:\n    # Write your solution here\n    pass\n",
-                "c": "#include <math.h>\n\ndouble compute_f1_score(int tp, int fp, int fn) {\n    // Return F1 score rounded to 4 decimal places\n    return 0.0;\n}\n",
-                "cpp": "#include <cmath>\n\ndouble compute_f1_score(int tp, int fp, int fn) {\n    // Return F1 score rounded to 4 decimal places\n    return 0.0;\n}\n",
-                "java": "import java.util.*;\n\nclass Solution {\n    public double compute_f1_score(int tp, int fp, int fn) {\n        // Return F1 score rounded to 4 decimal places\n        return 0.0;\n    }\n}\n",
-            },
-            "sample_cases": [
-                {"input_args": [8, 2, 2], "expected": 0.8},
-                {"input_args": [0, 0, 5], "expected": 0.0},
-            ],
-            "test_cases": [
-                {"input_args": [8, 2, 2], "expected": 0.8},
-                {"input_args": [0, 0, 5], "expected": 0.0},
-                {"input_args": [0, 4, 0], "expected": 0.0},
-                {"input_args": [10, 5, 2], "expected": 0.7407},
-                {"input_args": [0, 0, 0], "expected": 0.0},
-            ],
-            "expected_topics": ["precision", "recall", "zero division guard"],
-        },
-        {
-            "difficulty_level": "Intermediate",
-            "category": "Coding Challenge (AI/ML)",
-            "question_text": (
-                "Implement `cosine_similarity(vec_a, vec_b)` for two equal-length float lists `vec_a` and `vec_b`.\n"
-                "Return cosine similarity rounded to 4 decimal places, or `0.0` if either vector has zero norm or lists are empty."
-            ),
-            "function_name": "cosine_similarity",
-            "starter_code": "import math\n\ndef cosine_similarity(vec_a: list, vec_b: list) -> float:\n    # Write your solution here\n    pass\n",
-            "starter_codes": {
-                "python": "import math\n\ndef cosine_similarity(vec_a: list, vec_b: list) -> float:\n    # Write your solution here\n    pass\n",
-                "c": "#include <math.h>\n\ndouble cosine_similarity(const double* vec_a, int vec_a_size, const double* vec_b, int vec_b_size) {\n    // Write your solution here\n    return 0.0;\n}\n",
-                "cpp": "#include <vector>\n#include <cmath>\n\ndouble cosine_similarity(const std::vector<double>& vec_a, const std::vector<double>& vec_b) {\n    // Write your solution here\n    return 0.0;\n}\n",
-                "java": "import java.util.*;\n\nclass Solution {\n    public double cosine_similarity(double[] vec_a, double[] vec_b) {\n        // Write your solution here\n        return 0.0;\n    }\n}\n",
-            },
-            "sample_cases": [
-                {"input_args": [[1.0, 0.0], [1.0, 0.0]], "expected": 1.0},
-                {"input_args": [[1.0, 0.0], [0.0, 1.0]], "expected": 0.0},
-            ],
-            "test_cases": [
-                {"input_args": [[1.0, 0.0], [1.0, 0.0]], "expected": 1.0},
-                {"input_args": [[1.0, 0.0], [0.0, 1.0]], "expected": 0.0},
-                {"input_args": [[1.0, 2.0, 3.0], [2.0, 4.0, 6.0]], "expected": 1.0},
-                {"input_args": [[0.0, 0.0], [1.0, 2.0]], "expected": 0.0},
-                {"input_args": [[3.0, 4.0], [4.0, 3.0]], "expected": 0.96},
-            ],
-            "expected_topics": ["dot product", "L2 norm", "vector math"],
-        },
-        {
-            "difficulty_level": "Advanced",
-            "category": "Coding Challenge (AI/ML)",
-            "question_text": (
-                "Implement `top_k_similar_candidates(query_skills, candidates, k)`.\n"
-                "`candidates` is a list of dicts: `{\"name\": str, \"skills\": list[str]}`.\n"
-                "Using case-insensitive Jaccard similarity = `|A & B| / |A | B|` (0.0 if union empty), return the names of the top `k` candidates sorted by highest Jaccard score descending (tie-break alphabetically by `name` ascending)."
-            ),
-            "function_name": "top_k_similar_candidates",
-            "starter_code": "def top_k_similar_candidates(query_skills: list, candidates: list, k: int) -> list:\n    # Write your solution here\n    pass\n",
-            "starter_codes": {
-                "python": "def top_k_similar_candidates(query_skills: list, candidates: list, k: int) -> list:\n    # Write your solution here\n    pass\n",
-                "c": "#include <stdlib.h>\n#include <string.h>\n#include <ctype.h>\n\n// Candidate struct provided: { const char* name; const char** skills; int skill_count; }\nchar** top_k_similar_candidates(\n    const char** query_skills, int query_count,\n    const Candidate* candidates, int cand_count,\n    int k, int* return_size\n) {\n    // Write your solution here\n    *return_size = 0;\n    return NULL;\n}\n",
-                "cpp": "#include <algorithm>\n#include <cctype>\n#include <string>\n#include <unordered_set>\n#include <vector>\n\n// Candidate struct provided: { std::string name; std::vector<std::string> skills; }\nstd::vector<std::string> top_k_similar_candidates(\n    const std::vector<std::string>& query_skills,\n    const std::vector<Candidate>& candidates,\n    int k\n) {\n    // Write your solution here\n    return {};\n}\n",
-                "java": "import java.util.*;\n\n// Candidate class provided with public fields: String name; List<String> skills;\nclass Solution {\n    public List<String> top_k_similar_candidates(\n        List<String> query_skills,\n        List<Candidate> candidates,\n        int k\n    ) {\n        // Write your solution here\n        return new ArrayList<>();\n    }\n}\n",
-            },
-            "sample_cases": [
-                {
-                    "input_args": [
-                        ["Python", "SQL"],
-                        [{"name": "B", "skills": ["python"]}, {"name": "A", "skills": ["Python", "sql"]}],
-                        2,
-                    ],
-                    "expected": ["A", "B"],
-                }
-            ],
-            "test_cases": [
-                {
-                    "input_args": [
-                        ["Python", "SQL"],
-                        [{"name": "B", "skills": ["python"]}, {"name": "A", "skills": ["Python", "sql"]}],
-                        2,
-                    ],
-                    "expected": ["A", "B"],
-                },
-                {
-                    "input_args": [
-                        ["Go"],
-                        [{"name": "Zoe", "skills": ["Rust"]}, {"name": "Amy", "skills": ["Java"]}],
-                        2,
-                    ],
-                    "expected": ["Amy", "Zoe"],
-                },
-                {
-                    "input_args": [
-                        ["Python", "Docker", "ML"],
-                        [
-                            {"name": "C1", "skills": ["Python"]},
-                            {"name": "C2", "skills": ["Python", "Docker"]},
-                            {"name": "C3", "skills": ["Python", "Docker", "ML"]},
-                        ],
-                        2,
-                    ],
-                    "expected": ["C3", "C2"],
-                },
-            ],
-            "expected_topics": ["Jaccard similarity", "multi-key sorting", "sets"],
-        },
-    ],
-    "general": [
-        {
-            "difficulty_level": "Basic",
-            "category": "Coding Challenge (Algorithms)",
-            "question_text": (
-                "Implement `two_sum_indices(nums, target)` that returns the 0-based indices `[i, j]` (`i < j`) of the two numbers adding up to `target`, or `[]` if no pair exists.\n"
-                "Aim for O(n) time complexity using a hash map."
-            ),
-            "function_name": "two_sum_indices",
-            "starter_code": "def two_sum_indices(nums: list, target: int) -> list:\n    # Write your O(n) solution here\n    pass\n",
-            "starter_codes": {
-                "python": "def two_sum_indices(nums: list, target: int) -> list:\n    # Write your O(n) solution here\n    pass\n",
-                "c": "#include <stdlib.h>\n\nint* two_sum_indices(const int* nums, int nums_size, int target, int* return_size) {\n    // Allocate and return 2 indices [i, j], or set *return_size = 0 and return NULL\n    *return_size = 0;\n    return NULL;\n}\n",
-                "cpp": "#include <unordered_map>\n#include <vector>\n\nstd::vector<int> two_sum_indices(const std::vector<int>& nums, int target) {\n    // Write your O(n) solution here\n    return {};\n}\n",
-                "java": "import java.util.*;\n\nclass Solution {\n    public int[] two_sum_indices(int[] nums, int target) {\n        // Write your O(n) solution here\n        return new int[]{};\n    }\n}\n",
-            },
-            "sample_cases": [
-                {"input_args": [[2, 7, 11, 15], 9], "expected": [0, 1]},
-                {"input_args": [[3, 2, 4], 6], "expected": [1, 2]},
-            ],
-            "test_cases": [
-                {"input_args": [[2, 7, 11, 15], 9], "expected": [0, 1]},
-                {"input_args": [[3, 2, 4], 6], "expected": [1, 2]},
-                {"input_args": [[3, 3], 6], "expected": [0, 1]},
-                {"input_args": [[1, 2, 3], 10], "expected": []},
-            ],
-            "expected_topics": ["hash map", "O(n) lookup", "edge cases"],
-        },
-        {
-            "difficulty_level": "Intermediate",
-            "category": "Coding Challenge (Backend / Data Structures)",
-            "question_text": (
-                "Implement `is_valid_brackets(s)` checking whether a string containing `'()'`, `'{}'`, `'[]'` brackets is balanced and properly nested.\n"
-                "Return `True` if valid (including empty string `\"\"`), otherwise `False`."
-            ),
-            "function_name": "is_valid_brackets",
-            "starter_code": "def is_valid_brackets(s: str) -> bool:\n    # Write your stack-based solution here\n    pass\n",
-            "starter_codes": {
-                "python": "def is_valid_brackets(s: str) -> bool:\n    # Write your stack-based solution here\n    pass\n",
-                "c": "#include <stdbool.h>\n#include <stdlib.h>\n#include <string.h>\n\nbool is_valid_brackets(const char* s) {\n    // Write your stack-based solution here\n    return false;\n}\n",
-                "cpp": "#include <stack>\n#include <string>\n\nbool is_valid_brackets(const std::string& s) {\n    // Write your stack-based solution here\n    return false;\n}\n",
-                "java": "import java.util.*;\n\nclass Solution {\n    public boolean is_valid_brackets(String s) {\n        // Write your stack-based solution here\n        return false;\n    }\n}\n",
-            },
-            "sample_cases": [
-                {"input_args": ["({[]})"], "expected": True},
-                {"input_args": ["([)]"], "expected": False},
-            ],
-            "test_cases": [
-                {"input_args": ["({[]})"], "expected": True},
-                {"input_args": ["([)]"], "expected": False},
-                {"input_args": [""], "expected": True},
-                {"input_args": ["((("], "expected": False},
-                {"input_args": ["()[]{}"], "expected": True},
-            ],
-            "expected_topics": ["stack", "pairing validation", "edge cases"],
-        },
-        {
-            "difficulty_level": "Advanced",
-            "category": "Coding Challenge (System Design / Rate Limiting)",
-            "question_text": (
-                "Implement `allow_requests(timestamps, max_calls, window)` simulating a sliding-window rate limiter.\n"
-                "Given a non-decreasing list of integer timestamps (in seconds), return a list of booleans (`True` if allowed, `False` if throttled).\n"
-                "A request at time `t` is allowed if strictly fewer than `max_calls` *previously allowed* requests occurred within `(t - window, t]`."
-            ),
-            "function_name": "allow_requests",
-            "starter_code": "from collections import deque\n\ndef allow_requests(timestamps: list, max_calls: int, window: int) -> list:\n    # Track accepted timestamps in a sliding window\n    pass\n",
-            "starter_codes": {
-                "python": "from collections import deque\n\ndef allow_requests(timestamps: list, max_calls: int, window: int) -> list:\n    # Track accepted timestamps in a sliding window\n    pass\n",
-                "c": "#include <stdbool.h>\n#include <stdlib.h>\n\nbool* allow_requests(const int* timestamps, int timestamps_size, int max_calls, int window, int* return_size) {\n    // Allocate bool array of length timestamps_size and set *return_size\n    *return_size = 0;\n    return NULL;\n}\n",
-                "cpp": "#include <deque>\n#include <vector>\n\nstd::vector<bool> allow_requests(const std::vector<int>& timestamps, int max_calls, int window) {\n    // Track accepted timestamps in a sliding window\n    return {};\n}\n",
-                "java": "import java.util.*;\n\nclass Solution {\n    public boolean[] allow_requests(int[] timestamps, int max_calls, int window) {\n        // Track accepted timestamps in a sliding window\n        return new boolean[timestamps.length];\n    }\n}\n",
-            },
-            "sample_cases": [
-                {"input_args": [[1, 2, 3, 4, 12], 2, 10], "expected": [True, True, False, False, True]},
-            ],
-            "test_cases": [
-                {"input_args": [[1, 2, 3, 4, 12], 2, 10], "expected": [True, True, False, False, True]},
-                {"input_args": [[1, 1, 1], 2, 5], "expected": [True, True, False]},
-                {"input_args": [[0, 5, 10], 1, 5], "expected": [True, True, True]},
-                {"input_args": [[], 3, 10], "expected": []},
-            ],
-            "expected_topics": ["deque", "sliding window", "rate limiter"],
-        },
-    ],
-}
-
+# `CODING_CHALLENGE_BANK` & `CODING_CATEGORY_META` are imported from
+# `app.services.coding_bank` (21 verified challenges across ai_ml, dsa, backend, strings_arrays).
 
 def generate_mcq_questions_for_role(
     job_title: str,
@@ -1059,7 +863,7 @@ def generate_mcq_questions_for_role(
 ) -> List[Dict[str, Any]]:
     """Generate role-specific and difficulty-calibrated Multiple Choice Questions."""
     norm_diff = normalize_difficulty(difficulty)
-    num_q = max(3, min(int(num_questions or 5), 8))
+    num_q = max(1, min(int(num_questions or 5), 10))
     req_list = [s.strip() for s in (required_skills or []) if str(s).strip()]
 
     if use_llm:
@@ -1177,40 +981,277 @@ def get_starter_codes_for_challenge(function_name: str, fallback_python: Optiona
     }
 
 
+
+def _generate_coding_with_llm(
+    job_title: str,
+    required_skills: List[str],
+    categories: List[str],
+    difficulty: str,
+    num_questions: int,
+    exclude_functions: List[str],
+) -> List[Dict[str, Any]]:
+    """Generate coding challenges via LLM and accept ONLY those whose Python reference_solution passes 100% of test cases."""
+    cat_labels = ", ".join(categories) if categories else "role-relevant programming"
+    excl_str = ", ".join(exclude_functions[:20]) if exclude_functions else "None"
+    sys_prompt = """You are a Senior Technical Assessment Author.
+Generate ORIGINAL coding problems with executable test cases as strict JSON.
+Use ONLY primitive or 1D-array types: int, float, bool, str, list[int], list[float], list[bool], list[str].
+Do NOT use custom classes/dicts/2D arrays. Every problem MUST include a correct Python `reference_solution` so we can verify the test cases automatically.
+Return ONLY valid JSON matching:
+{
+  "challenges": [
+    {
+      "title": "<short title>",
+      "question_text": "<clear problem statement with rules and edge cases>",
+      "function_name": "<snake_case_identifier>",
+      "difficulty_level": "<Basic | Intermediate | Advanced>",
+      "category": "<e.g. DSA — Arrays | AI / ML — Metrics | Backend — Utilities>",
+      "topic_key": "<ai_ml | dsa | backend | strings_arrays>",
+      "starter_code": "def <fn>(...) -> ...:\n    # Write your solution here\n    pass\n",
+      "starter_codes": {
+        "python": "def <fn>(...) -> ...:\n    # Write your solution here\n    pass\n",
+        "c": "<C11 function stub matching exact parameter/return types>",
+        "cpp": "<C++17 function stub using std::vector/std::string>",
+        "java": "class Solution { <Java 17 method stub> }"
+      },
+      "reference_solution": "<complete working Python 3 function named function_name>",
+      "test_cases": [
+        {"input_args": [<arg1>, ...], "expected": <expected_value>}
+      ],
+      "expected_topics": ["<topic1>", "<topic2>"]
+    }
+  ]
+}"""
+    skills_str = ", ".join(required_skills[:8]) if required_skills else "Software Engineering"
+    user_prompt = (
+        f"Job Title: {job_title}\n"
+        f"Required Skills: {skills_str}\n"
+        f"Target Categories: {cat_labels}\n"
+        f"Difficulty: {difficulty}\n"
+        f"Count: {min(num_questions, 5)}\n"
+        f"Do NOT reuse these function names: {excl_str}\n"
+        "Include 4-5 diverse test cases per problem (including edge cases like empty input/zero)."
+    )
+
+    res = invoke_llm_json(sys_prompt, user_prompt)
+    if not res or not isinstance(res[0], dict):
+        return []
+    raw_items = res[0].get("challenges")
+    if not isinstance(raw_items, list):
+        return []
+
+    seen_fns = {fn.strip().lower() for fn in exclude_functions if fn}
+    verified: List[Dict[str, Any]] = []
+    for item in raw_items:
+        if not isinstance(item, dict):
+            continue
+        fn_name = str(item.get("function_name") or "").strip()
+        ref_sol = str(item.get("reference_solution") or "").strip()
+        t_cases = item.get("test_cases")
+        q_text = str(item.get("question_text") or "").strip()
+        if (
+            not re.match(r"^[a-zA-Z_][a-zA-Z0-9_]*$", fn_name)
+            or fn_name.lower() in seen_fns
+            or not ref_sol
+            or not q_text
+            or not isinstance(t_cases, list)
+            or len(t_cases) < 2
+        ):
+            continue
+
+        # Verify multi-language signature compatibility (C/C++/Java harness)
+        arg_t, ret_t, sig_err = _infer_signature(t_cases, fn_name)
+        if sig_err or not arg_t or not ret_t:
+            continue
+
+        # Self-validate test cases against the LLM reference solution in the Python sandbox
+        check = execute_coding_submission(
+            ref_sol,
+            {"function_name": fn_name, "test_cases": t_cases},
+            language="python",
+            only_samples=False,
+        )
+        if (
+            check.get("syntax_error")
+            or check.get("security_error")
+            or check.get("total_count", 0) < 2
+            or check.get("passed_count") != check.get("total_count")
+        ):
+            continue
+
+        py_stub = str(item.get("starter_code") or "").strip() or (
+            f"def {fn_name}(*args):\n    # Write your solution here\n    pass\n"
+        )
+        raw_stubs = item.get("starter_codes") if isinstance(item.get("starter_codes"), dict) else {}
+        stubs = {
+            "python": str(raw_stubs.get("python") or py_stub),
+            "c": str(raw_stubs.get("c") or f"// Implement `{fn_name}` in C (C11)\n"),
+            "cpp": str(
+                raw_stubs.get("cpp")
+                or f"// Implement `{fn_name}` in C++ (C++17)\n#include <vector>\n#include <string>\n"
+            ),
+            "java": str(
+                raw_stubs.get("java")
+                or "import java.util.*;\n\nclass Solution {\n    // Implement the required method here\n}\n"
+            ),
+        }
+        diff_val = normalize_difficulty(str(item.get("difficulty_level") or ""))
+        if difficulty in ("Basic", "Intermediate", "Advanced"):
+            diff_val = difficulty
+        elif diff_val == "Mixed":
+            diff_val = "Intermediate"
+
+        seen_fns.add(fn_name.lower())
+        verified.append({
+            "question_text": q_text,
+            "difficulty_level": diff_val,
+            "category": str(item.get("category") or "AI Coding Challenge").strip(),
+            "topic_key": str(item.get("topic_key") or (categories[0] if categories else "dsa")).strip().lower(),
+            "response_time": "10-15 min coding",
+            "question_type": "coding",
+            "starter_code": stubs["python"],
+            "starter_codes": stubs,
+            "sample_cases": t_cases[:2],
+            "test_spec": {
+                "function_name": fn_name,
+                "test_cases": t_cases,
+                "starter_codes": stubs,
+            },
+            "expected_topics": [str(t).strip() for t in (item.get("expected_topics") or []) if str(t).strip()][:5],
+            "source": "ai_generated",
+        })
+        if len(verified) >= num_questions:
+            break
+
+    return verified
+
+
 def generate_coding_challenges_for_role(
     job_title: str,
     required_skills: List[str],
     difficulty: str = "Mixed",
     num_questions: int = 2,
     use_llm: bool = False,
+    categories: Optional[List[str]] = None,
+    exclude_functions: Optional[List[str]] = None,
+    shuffle: bool = True,
 ) -> List[Dict[str, Any]]:
-    """Generate role-specific & difficulty-calibrated multi-language coding challenges with executable test cases."""
+    """
+    Generate diverse, category-filtered multi-language coding challenges (up to 10):
+      1. Optional LLM generation with Python sandbox self-validation (when use_llm=True)
+      2. Expanded 21-challenge categorized bank (ai_ml, dsa, backend, strings_arrays)
+      3. Anti-repeat exclusion + shuffling so mock and official assessments stay varied
+    """
     norm_diff = normalize_difficulty(difficulty)
-    num_c = max(1, min(int(num_questions or 2), 3))
+    num_c = max(1, min(int(num_questions or 2), 10))
     track = detect_role_track(job_title)
 
-    primary = list(CODING_CHALLENGE_BANK["ai_ml"] if track == "ai_ml" else [])
-    combined = primary + list(CODING_CHALLENGE_BANK["general"]) + list(CODING_CHALLENGE_BANK["ai_ml"])
+    valid_cats = set(CODING_CHALLENGE_BANK.keys())
+    requested_cats = [
+        c.strip().lower()
+        for c in (categories or [])
+        if str(c).strip().lower() in valid_cats
+    ]
+    exclude_list = [str(fn).strip() for fn in (exclude_functions or []) if str(fn).strip()]
+    exclude_set = {fn.lower() for fn in exclude_list}
 
-    seen = set()
-    unique_pool = []
-    for c in combined:
-        if c["function_name"] not in seen:
-            seen.add(c["function_name"])
-            unique_pool.append(c)
+    results: List[Dict[str, Any]] = []
+    used_fns = set(exclude_set)
+
+    # Layer 1: Optional self-validated LLM coding challenges
+    if use_llm:
+        llm_target = min(num_c, 5)
+        llm_items = _generate_coding_with_llm(
+            job_title=job_title or "Software Engineer",
+            required_skills=required_skills or [],
+            categories=requested_cats,
+            difficulty=norm_diff,
+            num_questions=llm_target,
+            exclude_functions=exclude_list,
+        )
+        for item in llm_items:
+            fn = item["test_spec"]["function_name"].lower()
+            if fn not in used_fns:
+                used_fns.add(fn)
+                results.append(item)
+
+    if len(results) >= num_c:
+        return results[:num_c]
+
+    # Layer 2: Categorized multi-language bank selection
+    if requested_cats:
+        primary_order = requested_cats
+        fallback_order = [k for k in CODING_CHALLENGE_BANK.keys() if k not in requested_cats]
+    else:
+        primary_order = ROLE_TRACK_TO_CODING_CATEGORIES.get(track, ROLE_TRACK_TO_CODING_CATEGORIES["general"])
+        fallback_order = [k for k in CODING_CHALLENGE_BANK.keys() if k not in primary_order]
+
+    primary_pool: List[Dict[str, Any]] = []
+    for cat_key in primary_order:
+        items = list(CODING_CHALLENGE_BANK.get(cat_key, []))
+        if shuffle:
+            random.shuffle(items)
+        primary_pool.extend(items)
+
+    fallback_pool: List[Dict[str, Any]] = []
+    for cat_key in fallback_order:
+        items = list(CODING_CHALLENGE_BANK.get(cat_key, []))
+        if shuffle:
+            random.shuffle(items)
+        fallback_pool.extend(items)
+
+    ordered_candidates = primary_pool + fallback_pool
+
+    # Deduplicate by function_name and separate non-excluded vs excluded (recycle only if pool exhausted)
+    seen_all = set()
+    fresh_pool: List[Dict[str, Any]] = []
+    recycled_pool: List[Dict[str, Any]] = []
+    for c in ordered_candidates:
+        fn = c["function_name"].lower()
+        if fn in seen_all:
+            continue
+        seen_all.add(fn)
+        if fn in used_fns:
+            recycled_pool.append(c)
+        else:
+            fresh_pool.append(c)
 
     if norm_diff != "Mixed":
-        preferred = [c for c in unique_pool if c["difficulty_level"] == norm_diff]
-        others = [c for c in unique_pool if c["difficulty_level"] != norm_diff]
-        ordered = preferred + others
-    else:
-        ordered = unique_pool
+        if requested_cats:
+            pref = [c for c in fresh_pool if c.get("topic_key") in requested_cats and c["difficulty_level"] == norm_diff]
+            same_cat_other = [c for c in fresh_pool if c.get("topic_key") in requested_cats and c["difficulty_level"] != norm_diff]
+            other_pref = [c for c in fresh_pool if c.get("topic_key") not in requested_cats and c["difficulty_level"] == norm_diff]
+            other_rest = [c for c in fresh_pool if c.get("topic_key") not in requested_cats and c["difficulty_level"] != norm_diff]
+            fresh_pool = pref + same_cat_other + other_pref + other_rest
+        else:
+            pref = [c for c in fresh_pool if c["difficulty_level"] == norm_diff]
+            rest = [c for c in fresh_pool if c["difficulty_level"] != norm_diff]
+            fresh_pool = pref + rest
+    elif shuffle and not requested_cats:
+        # Interleave across categories so default packs cover diverse skills
+        by_cat: Dict[str, List[Dict[str, Any]]] = {}
+        for c in fresh_pool:
+            by_cat.setdefault(c.get("topic_key", "dsa"), []).append(c)
+        interleaved: List[Dict[str, Any]] = []
+        cat_keys = primary_order + [k for k in by_cat if k not in primary_order]
+        while any(by_cat.get(k) for k in cat_keys):
+            for k in cat_keys:
+                if by_cat.get(k):
+                    interleaved.append(by_cat[k].pop(0))
+        fresh_pool = interleaved
 
-    return [
-        {
+    final_pick = fresh_pool
+    if len(results) + len(final_pick) < num_c:
+        final_pick = final_pick + recycled_pool
+
+    for c in final_pick:
+        if len(results) >= num_c:
+            break
+        results.append({
             "question_text": c["question_text"],
             "difficulty_level": c["difficulty_level"],
             "category": c["category"],
+            "topic_key": c.get("topic_key", "dsa"),
             "response_time": "10-15 min coding",
             "question_type": "coding",
             "starter_code": c["starter_code"],
@@ -1223,7 +1264,6 @@ def generate_coding_challenges_for_role(
             },
             "expected_topics": c["expected_topics"],
             "source": "coding_engine",
-        }
-        for c in ordered[:num_c]
-    ]
+        })
 
+    return results[:num_c]

@@ -528,9 +528,11 @@ export default function VoiceScreeningPanel({
                 onChange={(e) => setNumQuestions(Number(e.target.value))}
                 className="rc-input h-9 text-[12px]"
               >
-                <option value={2}>2 Spoken Prompts</option>
-                <option value={3}>3 Spoken Prompts</option>
-                <option value={4}>4 Spoken Prompts</option>
+                {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                  <option key={n} value={n}>
+                    {n} Spoken Prompts
+                  </option>
+                ))}
               </select>
             </div>
           </div>

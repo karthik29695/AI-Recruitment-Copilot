@@ -8,6 +8,7 @@ Pipeline:
 """
 
 import json
+import random
 import re
 from typing import Any, Dict, List, Optional
 
@@ -153,7 +154,7 @@ def generate_voice_screening_questions(
 ) -> List[Dict[str, Any]]:
     """Generate concise, spoken-friendly voice screening questions calibrated to role and resume."""
     norm_diff = normalize_difficulty(difficulty)
-    count = max(2, min(int(num_questions or 3), 5))
+    count = max(1, min(int(num_questions or 3), 10))
     track = detect_role_track(job_title)
     skills = [s.strip() for s in (required_skills or []) if str(s).strip()]
     missing = [s.strip() for s in (missing_skills or []) if str(s).strip()]
@@ -162,6 +163,10 @@ def generate_voice_screening_questions(
     pool: List[Dict[str, Any]] = []
     if track in VOICE_PROMPT_BANK:
         pool.extend(VOICE_PROMPT_BANK[track])
+    # Include other role tracks as fallback so up to 10 unique voice prompts are available
+    for other_track, items in VOICE_PROMPT_BANK.items():
+        if other_track not in (track, "general"):
+            pool.extend(items)
     pool.extend(VOICE_PROMPT_BANK["general"])
 
     # Ground one question in an actual candidate project when available
@@ -210,6 +215,13 @@ def generate_voice_screening_questions(
         ordered = preferred + others
     else:
         ordered = unique_pool
+
+    # Lightly shuffle within the same priority bucket while keeping role track prompts prioritized
+    split = min(2, len(ordered))
+    if len(ordered) > split:
+        tail = ordered[split:]
+        random.shuffle(tail)
+        ordered = ordered[:split] + tail
 
     return [
         {

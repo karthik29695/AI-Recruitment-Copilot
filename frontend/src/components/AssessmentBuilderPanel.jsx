@@ -16,11 +16,26 @@ import {
   updateJobAssessmentMetaApi,
   generateMixedAssessmentApi,
   addCustomAssessmentQuestionApi,
+  updateAssessmentQuestionPointsApi,
   deleteAssessmentQuestionApi,
   publishJobAssessmentApi,
   closeJobAssessmentApi,
 } from '../api/assessments';
 import CodeEditor from './CodeEditor';
+
+const DEFAULT_POINTS_BY_KEY = {
+  mcq_points: 10,
+  voice_points: 20,
+  coding_points: 30,
+  written_points: 15,
+};
+
+const CODING_CATEGORY_OPTIONS = [
+  { id: 'ai_ml', label: 'AI / ML' },
+  { id: 'dsa', label: 'DSA' },
+  { id: 'backend', label: 'Backend / System Design' },
+  { id: 'strings_arrays', label: 'Strings & Arrays' },
+];
 
 const TYPE_META = {
   mcq: { label: 'MCQ', icon: ListChecks, badge: 'bg-[#EAF1F4] text-[#176B87] border-[#DCE5E9]' },
@@ -47,16 +62,25 @@ export default function AssessmentBuilderPanel({ jobs = [], selectedJobId = '', 
     passing_score: 60,
   });
 
-  // AI Mix Generator
+  // AI Mix Generator (counts 0-10 + customizable marks per question type + coding categories)
   const [mix, setMix] = useState({
     mcq_count: 2,
     voice_count: 2,
     coding_count: 1,
     written_count: 1,
+    mcq_points: 10,
+    voice_points: 20,
+    coding_points: 30,
+    written_points: 15,
+    coding_categories: [],
     difficulty: 'Mixed',
     use_llm: false,
     replace_existing: false,
   });
+
+  // Inline points editor for existing questions
+  const [editingPtsId, setEditingPtsId] = useState(null);
+  const [editingPtsVal, setEditingPtsVal] = useState('');
 
   // Custom Question Form
   const [showAddForm, setShowAddForm] = useState(false);
@@ -131,8 +155,54 @@ export default function AssessmentBuilderPanel({ jobs = [], selectedJobId = '', 
     }
   }
 
+  function toggleCodingCategory(catId) {
+    setMix((prev) => {
+      const exists = prev.coding_categories.includes(catId);
+      const next = exists
+        ? prev.coding_categories.filter((c) => c !== catId)
+        : [...prev.coding_categories, catId];
+      return { ...prev, coding_categories: next };
+    });
+  }
+
+  function handleMixCountChange(ck, pk, rawVal) {
+    const num = Number(rawVal);
+    setMix((prev) => {
+      const next = { ...prev, [ck]: rawVal };
+      if (rawVal === '' || num === 0) {
+        next[pk] = 0;
+      } else if (num > 0 && Number(prev[pk] || 0) <= 0) {
+        next[pk] = DEFAULT_POINTS_BY_KEY[pk] || 10;
+      }
+      return next;
+    });
+  }
+
   async function handleGenerateMix() {
     if (!jobId) return;
+    const rows = [
+      { label: 'MCQs', count: Number(mix.mcq_count), pts: Number(mix.mcq_points) },
+      { label: 'Voice Prompts', count: Number(mix.voice_count), pts: Number(mix.voice_points) },
+      { label: 'Coding', count: Number(mix.coding_count), pts: Number(mix.coding_points) },
+      { label: 'Written Q&A', count: Number(mix.written_count), pts: Number(mix.written_points) },
+    ];
+
+    for (const r of rows) {
+      if (!Number.isFinite(r.count) || r.count < 0 || r.count > 10) {
+        setBanner({ type: 'error', message: `${r.label} count must be between 0 and 10.` });
+        return;
+      }
+      if (r.count > 0 && (!Number.isFinite(r.pts) || r.pts <= 0 || r.pts > 100)) {
+        setBanner({ type: 'error', message: `${r.label} marks must be between 1 and 100.` });
+        return;
+      }
+    }
+
+    if (rows.every((r) => r.count === 0)) {
+      setBanner({ type: 'error', message: 'Set at least 1 question count greater than 0.' });
+      return;
+    }
+
     setBusy(true);
     setBanner(null);
     try {
@@ -142,14 +212,39 @@ export default function AssessmentBuilderPanel({ jobs = [], selectedJobId = '', 
         voice_count: Number(mix.voice_count),
         coding_count: Number(mix.coding_count),
         written_count: Number(mix.written_count),
+        mcq_points: Number(mix.mcq_count) > 0 ? Number(mix.mcq_points) : 0,
+        voice_points: Number(mix.voice_count) > 0 ? Number(mix.voice_points) : 0,
+        coding_points: Number(mix.coding_count) > 0 ? Number(mix.coding_points) : 0,
+        written_points: Number(mix.written_count) > 0 ? Number(mix.written_points) : 0,
+        coding_categories: mix.coding_categories,
       });
       setAssessment(updated);
       setBanner({
         type: 'success',
-        message: `Added mixed question pack! Total questions: ${updated.total_questions} (${updated.total_points} pts).`,
+        message: `Generated assessment pack! Total questions: ${updated.total_questions} (${updated.total_points} pts).`,
       });
     } catch (err) {
       setBanner({ type: 'error', message: err.message || 'AI generation failed.' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveInlinePoints(qid) {
+    const val = Number(editingPtsVal);
+    if (!Number.isFinite(val) || val <= 0 || val > 100) {
+      setBanner({ type: 'error', message: 'Marks must be between 1 and 100.' });
+      return;
+    }
+    setBusy(true);
+    setBanner(null);
+    try {
+      const updated = await updateAssessmentQuestionPointsApi(qid, val);
+      setAssessment(updated);
+      setEditingPtsId(null);
+      setEditingPtsVal('');
+    } catch (err) {
+      setBanner({ type: 'error', message: err.message || 'Could not update marks.' });
     } finally {
       setBusy(false);
     }
@@ -393,29 +488,104 @@ export default function AssessmentBuilderPanel({ jobs = [], selectedJobId = '', 
               </button>
             </form>
 
-            <div className="p-5 space-y-3 text-[12px]">
-              <div>
-                <h3 className="font-semibold text-[#20313B] text-[13px]">Auto-Generate Mixed Pack</h3>
-                <p className="text-[11px] text-[#657780] mt-0.5">Populate balanced sections from the job description.</p>
+            <div className="p-5 space-y-3.5 text-[12px]">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="font-semibold text-[#20313B] text-[13px]">Auto-Generate Mixed Pack</h3>
+                  <p className="text-[11px] text-[#657780] mt-0.5">Configure count (0–10) and marks per question type.</p>
+                </div>
+                <span className="text-[11px] font-semibold text-[#176B87] tabular-nums whitespace-nowrap">
+                  {(
+                    Number(mix.mcq_count || 0) * Number(mix.mcq_points || 0) +
+                    Number(mix.voice_count || 0) * Number(mix.voice_points || 0) +
+                    Number(mix.coding_count || 0) * Number(mix.coding_points || 0) +
+                    Number(mix.written_count || 0) * Number(mix.written_points || 0)
+                  )}{' '}
+                  pts
+                </span>
               </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-[11px] text-[#657780] mb-1">MCQs (10 pts)</label>
-                  <input type="number" min="0" max="6" value={mix.mcq_count} onChange={(e) => setMix({ ...mix, mcq_count: e.target.value })} className="rc-input h-9 text-[12px]" />
+
+              <div className="space-y-2">
+                <div className="grid grid-cols-12 gap-2 text-[10px] font-semibold uppercase tracking-wider text-[#91A0A8] px-0.5">
+                  <span className="col-span-5">Section</span>
+                  <span className="col-span-3">Count</span>
+                  <span className="col-span-4">Marks / Q</span>
                 </div>
-                <div>
-                  <label className="block text-[11px] text-[#657780] mb-1">Voice Prompts (20 pts)</label>
-                  <input type="number" min="0" max="4" value={mix.voice_count} onChange={(e) => setMix({ ...mix, voice_count: e.target.value })} className="rc-input h-9 text-[12px]" />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-[#657780] mb-1">Coding (30 pts)</label>
-                  <input type="number" min="0" max="3" value={mix.coding_count} onChange={(e) => setMix({ ...mix, coding_count: e.target.value })} className="rc-input h-9 text-[12px]" />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-[#657780] mb-1">Written Q&amp;A (15 pts)</label>
-                  <input type="number" min="0" max="4" value={mix.written_count} onChange={(e) => setMix({ ...mix, written_count: e.target.value })} className="rc-input h-9 text-[12px]" />
+                {[
+                  { label: 'MCQs', ck: 'mcq_count', pk: 'mcq_points' },
+                  { label: 'Voice Prompts', ck: 'voice_count', pk: 'voice_points' },
+                  { label: 'Coding', ck: 'coding_count', pk: 'coding_points' },
+                  { label: 'Written Q&A', ck: 'written_count', pk: 'written_points' },
+                ].map((row) => {
+                  const isZero = Number(mix[row.ck] || 0) === 0;
+                  return (
+                    <div key={row.ck} className="grid grid-cols-12 gap-2 items-center">
+                      <span className={`col-span-5 text-[12px] font-medium ${isZero ? 'text-[#91A0A8]' : 'text-[#20313B]'}`}>
+                        {row.label}
+                      </span>
+                      <input
+                        type="number"
+                        min="0"
+                        max="10"
+                        value={mix[row.ck]}
+                        onChange={(e) => handleMixCountChange(row.ck, row.pk, e.target.value)}
+                        className="col-span-3 rc-input h-8 px-2 text-[12px] tabular-nums"
+                        aria-label={`${row.label} count (0 to 10)`}
+                      />
+                      <input
+                        type="number"
+                        min={isZero ? '0' : '1'}
+                        max="100"
+                        disabled={isZero}
+                        value={isZero ? 0 : mix[row.pk]}
+                        onChange={(e) => setMix({ ...mix, [row.pk]: e.target.value })}
+                        className={`col-span-4 rc-input h-8 px-2 text-[12px] tabular-nums ${
+                          isZero ? 'bg-[#F7F9FA] text-[#91A0A8] cursor-not-allowed' : ''
+                        }`}
+                        aria-label={`${row.label} marks per question`}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Coding Category Selector */}
+              <div className="space-y-1.5 pt-1 border-t border-[#DCE5E9]">
+                <label className="block text-[11px] font-medium text-[#657780]">
+                  Coding Categories <span className="text-[#91A0A8]">(empty = match role)</span>
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setMix((prev) => ({ ...prev, coding_categories: [] }))}
+                    className={`px-2 py-1 rounded-[6px] text-[11px] font-medium border transition-colors ${
+                      mix.coding_categories.length === 0
+                        ? 'bg-[#EAF1F4] text-[#176B87] border-[#176B87]/40'
+                        : 'bg-white text-[#657780] border-[#DCE5E9] hover:text-[#20313B]'
+                    }`}
+                  >
+                    Auto
+                  </button>
+                  {CODING_CATEGORY_OPTIONS.map((cat) => {
+                    const active = mix.coding_categories.includes(cat.id);
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => toggleCodingCategory(cat.id)}
+                        className={`px-2 py-1 rounded-[6px] text-[11px] font-medium border transition-colors ${
+                          active
+                            ? 'bg-[#EAF1F4] text-[#176B87] border-[#176B87]/40'
+                            : 'bg-white text-[#657780] border-[#DCE5E9] hover:text-[#20313B]'
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
+
               <div className="flex items-center justify-between text-[11px] text-[#657780]">
                 <label className="inline-flex items-center gap-1.5 cursor-pointer">
                   <input type="checkbox" checked={mix.use_llm} onChange={(e) => setMix({ ...mix, use_llm: e.target.checked })} className="rounded border-[#C4D2D8] text-[#176B87] focus:ring-[#176B87]/30" />
@@ -572,7 +742,49 @@ export default function AssessmentBuilderPanel({ jobs = [], selectedJobId = '', 
                               {tm.label}
                             </span>
                             <span className="px-1.5 py-0.5 rounded-[5px] bg-[#EAF1F4] text-[#657780]">{q.difficulty_level}</span>
-                            <span className="font-medium text-[#20313B] tabular-nums">{q.points} pts</span>
+                            {editingPtsId === q.question_id ? (
+                              <span className="inline-flex items-center gap-1">
+                                <input
+                                  type="number"
+                                  min="1"
+                                  max="100"
+                                  autoFocus
+                                  value={editingPtsVal}
+                                  onChange={(e) => setEditingPtsVal(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') handleSaveInlinePoints(q.question_id);
+                                    if (e.key === 'Escape') setEditingPtsId(null);
+                                  }}
+                                  className="w-14 h-6 px-1.5 text-[11px] rounded border border-[#176B87] bg-white tabular-nums focus:outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveInlinePoints(q.question_id)}
+                                  className="text-[#25836D] font-semibold hover:underline"
+                                >
+                                  Save
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingPtsId(null)}
+                                  className="text-[#657780] hover:text-[#20313B]"
+                                >
+                                  Cancel
+                                </button>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingPtsId(q.question_id);
+                                  setEditingPtsVal(String(q.points));
+                                }}
+                                className="px-1.5 py-0.5 rounded-[5px] font-medium text-[#20313B] bg-[#F7F9FA] hover:bg-[#EAF1F4] hover:text-[#176B87] border border-[#DCE5E9] tabular-nums transition-colors"
+                                title="Click to edit marks for this question"
+                              >
+                                {q.points} pts
+                              </button>
+                            )}
                             <span className="text-[#91A0A8] uppercase text-[10px]">{q.source}</span>
                           </div>
                           <p className="text-[13px] text-[#20313B] leading-snug whitespace-pre-wrap">{q.question_text}</p>

@@ -21,7 +21,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -77,12 +77,38 @@ class AssessmentMetaIn(BaseModel):
 
 class GenerateMixIn(BaseModel):
     difficulty: str = "Mixed"
-    mcq_count: int = Field(2, ge=0, le=6)
-    voice_count: int = Field(2, ge=0, le=4)
-    coding_count: int = Field(1, ge=0, le=3)
-    written_count: int = Field(1, ge=0, le=4)
+    mcq_count: int = Field(2, ge=0, le=10)
+    voice_count: int = Field(2, ge=0, le=10)
+    coding_count: int = Field(1, ge=0, le=10)
+    written_count: int = Field(1, ge=0, le=10)
+    mcq_points: float = Field(10.0, ge=0.0, le=100.0)
+    voice_points: float = Field(20.0, ge=0.0, le=100.0)
+    coding_points: float = Field(30.0, ge=0.0, le=100.0)
+    written_points: float = Field(15.0, ge=0.0, le=100.0)
+    coding_categories: List[str] = []
     replace_existing: bool = False
     use_llm: bool = False
+
+    @model_validator(mode="after")
+    def validate_points_for_counts(self):
+        pairs = [
+            ("mcq", "mcq_count", "mcq_points"),
+            ("voice", "voice_count", "voice_points"),
+            ("coding", "coding_count", "coding_points"),
+            ("written", "written_count", "written_points"),
+        ]
+        for label, ck, pk in pairs:
+            cnt = getattr(self, ck)
+            pts = getattr(self, pk)
+            if cnt == 0:
+                setattr(self, pk, 0.0)
+            elif pts <= 0:
+                raise ValueError(f"{label}_points must be between 1 and 100 when {ck} > 0.")
+        return self
+
+
+class QuestionPointsIn(BaseModel):
+    points: float = Field(..., gt=0.0, le=100.0)
 
 
 class AssessmentQuestionIn(BaseModel):
@@ -548,7 +574,7 @@ def generate_mixed_assessment_questions(
                     question_type="mcq",
                     category=q.get("category", "Technical MCQ"),
                     difficulty_level=q.get("difficulty_level", diff),
-                    points=10.0,
+                    points=float(payload.mcq_points),
                     question_text=q["question_text"],
                     expected_topics=json.dumps(q.get("expected_topics", [])),
                     options=json.dumps(q.get("options", [])),
@@ -566,7 +592,7 @@ def generate_mixed_assessment_questions(
             job_title=job.job_title,
             required_skills=req_skills,
             difficulty=diff,
-            num_questions=max(2, payload.voice_count),
+            num_questions=payload.voice_count,
         )[: payload.voice_count]
         for q in voices:
             new_rows.append(
@@ -576,7 +602,7 @@ def generate_mixed_assessment_questions(
                     question_type="voice",
                     category=q.get("category", "Voice Screening"),
                     difficulty_level=q.get("difficulty_level", diff),
-                    points=20.0,
+                    points=float(payload.voice_points),
                     question_text=q["question_text"],
                     expected_topics=json.dumps(q.get("expected_topics", [])),
                     source="bank",
@@ -585,12 +611,30 @@ def generate_mixed_assessment_questions(
             order_idx += 1
 
     if payload.coding_count > 0:
+        existing_coding_fns: List[str] = []
+        if not payload.replace_existing:
+            existing_c_rows = (
+                db.query(JobAssessmentQuestion)
+                .filter(
+                    JobAssessmentQuestion.assessment_id == assess.assessment_id,
+                    JobAssessmentQuestion.question_type == "coding",
+                )
+                .all()
+            )
+            for cr in existing_c_rows:
+                spec = _loads(cr.test_spec, {})
+                if isinstance(spec, dict) and spec.get("function_name"):
+                    existing_coding_fns.append(str(spec["function_name"]))
+
         codings = generate_coding_challenges_for_role(
             job_title=job.job_title,
             required_skills=req_skills,
             difficulty=diff,
             num_questions=payload.coding_count,
-            use_llm=False,
+            use_llm=payload.use_llm,
+            categories=payload.coding_categories,
+            exclude_functions=existing_coding_fns,
+            shuffle=True,
         )
         for q in codings:
             t_spec = dict(q.get("test_spec") or {})
@@ -602,12 +646,12 @@ def generate_mixed_assessment_questions(
                     question_type="coding",
                     category=q.get("category", "Coding Challenge"),
                     difficulty_level=q.get("difficulty_level", diff),
-                    points=30.0,
+                    points=float(payload.coding_points),
                     question_text=q["question_text"],
                     expected_topics=json.dumps(q.get("expected_topics", [])),
                     starter_code=q.get("starter_code"),
                     test_spec=json.dumps(t_spec),
-                    source="bank",
+                    source="ai_generated" if q.get("source") == "ai_generated" else "bank",
                 )
             )
             order_idx += 1
@@ -628,7 +672,7 @@ def generate_mixed_assessment_questions(
                     question_type="conversational",
                     category=q.get("category", "Technical Q&A"),
                     difficulty_level=q.get("difficulty_level", diff),
-                    points=15.0,
+                    points=float(payload.written_points),
                     question_text=q["question_text"],
                     expected_topics=json.dumps(q.get("expected_topics", [])),
                     source="ai_generated" if payload.use_llm else "bank",
@@ -724,6 +768,28 @@ def update_assessment_question(
     elif q_type == "coding":
         q.starter_code = payload.starter_code
         q.test_spec = json.dumps(payload.test_spec) if payload.test_spec else None
+    db.commit()
+    return _serialize_assessment(db, assess, include_secrets=True)
+
+
+@router.patch("/questions/{question_id}/points")
+def update_assessment_question_points(
+    question_id: int,
+    payload: QuestionPointsIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Inline update of marks/points for a single assessment question."""
+    _require_operator(current_user)
+    q = db.query(JobAssessmentQuestion).filter(JobAssessmentQuestion.question_id == question_id).first()
+    if not q:
+        raise HTTPException(status_code=404, detail="Question not found")
+    assess = db.query(JobAssessment).filter(JobAssessment.assessment_id == q.assessment_id).first()
+    job = db.query(Job).filter(Job.job_id == assess.job_id).first() if assess else None
+    if not job or not _can_access_job(current_user, job):
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    q.points = round(float(payload.points), 2)
     db.commit()
     return _serialize_assessment(db, assess, include_secrets=True)
 

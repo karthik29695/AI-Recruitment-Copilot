@@ -307,6 +307,7 @@ class QuestionGenerateRequest(BaseModel):
     missing_skills: Optional[List[str]] = None
     difficulty: str = "Mixed"  # Basic | Intermediate | Advanced | Mixed
     interview_mode: str = "conversational"  # conversational | mcq | coding
+    coding_categories: List[str] = []
     num_questions: int = 5
     use_llm: bool = False
 
@@ -315,6 +316,7 @@ class InterviewSessionCreate(BaseModel):
     job_id: int
     difficulty: str = "Mixed"  # Basic | Intermediate | Advanced | Mixed
     interview_mode: str = "conversational"  # conversational | mcq | coding
+    coding_categories: List[str] = []
     is_official: bool = False  # Candidates always take private practice mocks here
     num_questions: int = 5
     use_llm: bool = False
